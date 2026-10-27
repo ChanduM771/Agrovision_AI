@@ -1,0 +1,279 @@
+.authpage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.authpage__header {
+  padding: 1.25rem 0;
+}
+.authpage__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  width: fit-content;
+}
+.authpage__brand-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.authpage__main {
+  flex: 1;
+  width: min(1200px, 100% - 3rem);
+  margin: 0 auto 3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.authpage__formcol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+}
+
+.authaside {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 3rem;
+  color: #ffffff;
+  background:
+    radial-gradient(70% 60% at 100% 0%, rgba(231, 167, 60, 0.3), transparent 60%),
+    linear-gradient(160deg, var(--brand-900), var(--brand-700));
+  overflow: hidden;
+}
+.authaside::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 40px 40px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%);
+  mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+.authaside__inner {
+  position: relative;
+  max-width: 440px;
+}
+.authaside__kn {
+  font-family: var(--font-kn);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--accent-100);
+}
+.authaside__title {
+  margin-top: 0.9rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.7rem, 2.6vw, 2.35rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.authaside__list {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+.authaside__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  font-size: 0.97rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+}
+.authaside__list svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-500);
+}
+
+.authcard {
+  width: 100%;
+  max-width: 400px;
+}
+.authcard__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-soft-text);
+}
+.authcard__eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-500);
+}
+.authcard__title {
+  margin-top: 0.7rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.authcard__sub {
+  margin: 0.6rem 0 1.75rem;
+  color: var(--text-2);
+  font-size: 0.97rem;
+  line-height: 1.6;
+}
+.authcard__field {
+  margin-bottom: 1.1rem;
+}
+.authcard__label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+}
+.authcard__input {
+  width: 100%;
+  min-height: 46px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.97rem;
+  padding: 0.7rem 0.9rem;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.authcard__input::placeholder {
+  color: var(--text-3);
+}
+.authcard__input:hover {
+  border-color: var(--text-3);
+}
+.authcard__input:focus {
+  outline: none;
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 4px var(--ring);
+}
+.authcard__cta {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.4rem;
+  background: var(--primary);
+  color: var(--text-on-brand);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.97rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.authcard__cta:hover:not(:disabled) {
+  background: var(--primary-hover);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.authcard__cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.authcard__error {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1.1rem;
+}
+.authcard__devnote {
+  display: block;
+  margin: 0 0 1.1rem;
+}
+.authcard__switch {
+  margin: 1.5rem 0 0;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--text-2);
+}
+.authcard__switch a {
+  color: var(--primary-soft-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.authcard__switch a:hover {
+  text-decoration: underline;
+}
+.authcard__back {
+  display: block;
+  text-align: center;
+  margin-top: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--text-3);
+  text-decoration: none;
+}
+.authcard__back:hover {
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .authpage__main {
+    grid-template-columns: 1fr;
+    width: min(560px, 100% - 2rem);
+  }
+  .authaside {
+    display: none;
+  }
+  .authpage__formcol {
+    padding: 2.25rem 1.5rem;
+  }
+}
+
+.authcard__hint {
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.seg__btn {
+  min-height: 38px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.seg__btn:hover:not(:disabled):not(.seg__btn--active) {
+  color: var(--text);
+}
+.seg__btn--active {
+  background: var(--surface);
+  color: var(--primary-soft-text);
+  box-shadow: var(--shadow-sm);
+}
+.seg__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

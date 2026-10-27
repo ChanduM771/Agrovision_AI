@@ -1,0 +1,7 @@
+{
+  "apple": ["healthy", "apple_scab", "black_rot", "cedar_apple_rust"],
+  "corn": ["healthy", "gray_leaf_spot", "common_rust", "northern_leaf_blight"],
+  "grape": ["healthy", "black_rot", "esca_black_measles"],
+  "potato": ["healthy", "early_blight", "late_blight"],
+  "tomato": ["healthy", "bacterial_spot", "early_blight", "late_blight", "leaf_mold", "septoria_leaf_spot", "target_spot", "yellow_leaf_curl_virus", "mosaic_virus"]
+}

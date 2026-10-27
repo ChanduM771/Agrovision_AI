@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "input_size": [224, 224],
+  "mean": [0.485, 0.456, 0.406],
+  "std": [0.229, 0.224, 0.225],
+  "crop_architecture": "efficientnet_b0",
+  "disease_architecture": "CropConditionedDiseaseModel",
+  "requires_crop_conditioning": true,
+  "crop_label_order": ["apple", "corn", "grape", "potato", "tomato"],
+  "supported_crops": ["apple", "corn", "grape", "potato", "tomato"],
+  "confidence_mode": "raw_softmax_probability",
+  "notes": "The disease model requires the crop prediction from the crop classifier. It is not an image-only disease model."
+}

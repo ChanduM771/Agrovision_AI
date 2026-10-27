@@ -1,0 +1,115 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{cite}
+\usepackage{url}
+
+\newcommand{\TODO}[1]{\textbf{[TODO: #1]}}
+\newcommand{\KDAcc}{TBD}
+\newcommand{\KDFone}{TBD}
+\newcommand{\KDTemp}{TBD}
+\newcommand{\KDAlpha}{TBD}
+\newcommand{\BaseFone}{TBD}
+\newcommand{\TeacherFone}{TBD}
+\input{tables/macros.tex}
+
+\begin{document}
+
+\title{Lightweight Multi-Crop Leaf Disease Recognition via Knowledge Distillation for Kannada-Speaking Farmers}
+
+\author{\IEEEauthorblockN{Chandu \and Mentor}
+\IEEEauthorblockA{Cambridge Institute of Technology, Bengaluru, India}}
+
+\maketitle
+
+\begin{abstract}
+Crop-specific leaf disease classifiers are accurate but require the user to select the crop, and running several of them on a phone is costly. We distil three crop-specific EfficientNet-B0 teachers (apple, corn, tomato) into a single compact MobileNetV3-Small student that infers crop and disease jointly. On a locked test set the student reaches \KDFone\% macro-F1 (accuracy \KDAcc\%) at a fraction of the teachers' size and latency, compared with \BaseFone\% for the same student trained with cross-entropy only and \TeacherFone\% for the teachers given the true crop. We analyse temperature and loss-weight sensitivity and compare Grad-CAM attention between teachers and student. The classifier is part of AgroVision AI, a Kannada voice advisory system that grounds answers in ICAR/FAO references through retrieval-augmented generation. \TODO{rewrite abstract once final numbers are in; remove any claim the results do not support}
+\end{abstract}
+
+\begin{IEEEkeywords}
+knowledge distillation, plant disease classification, lightweight models, low-resource languages, agricultural advisory
+\end{IEEEkeywords}
+
+\section{Introduction}
+Leaf disease diagnosis from photographs is a well-studied application of deep learning \cite{mohanty2016}. In practice, deployment for smallholder farmers raises two problems: models must run on inexpensive phones, and advice must be delivered in the farmer's own language. This work addresses the first problem and integrates the result into a Kannada voice advisory pipeline.
+
+Our starting point is a set of per-crop EfficientNet-B0 classifiers \cite{tan2019}. They rely on the user to choose the crop, and shipping one model per crop multiplies storage and latency. We make three contributions:
+\begin{itemize}
+\item a distillation recipe that merges crop-specific teachers into one unified student with a single label space;
+\item an empirical study of size, latency, accuracy and attention fidelity against the teachers, with ablations over temperature and loss weight;
+\item an end-to-end system that pairs the classifier with a retrieval-grounded Kannada voice assistant. \TODO{only keep this claim if the integration is demonstrated and evaluated}
+\end{itemize}
+
+\section{Related Work}
+\textbf{Plant disease recognition.} Transfer learning on PlantVillage-style data is standard \cite{hughes2015,mohanty2016}; lab-to-field generalisation remains an open issue. \TODO{add 3--5 recent field-image or lightweight-model papers after a literature search}
+
+\textbf{Knowledge distillation.} Distillation trains a small student on the softened outputs of a larger teacher \cite{hinton2015}. \TODO{add distillation-for-agriculture and multi-teacher distillation references}
+
+\textbf{Efficient architectures.} MobileNets \cite{sandler2018,howard2019} target on-device inference.
+
+\textbf{Retrieval-augmented advisory.} Retrieval-augmented generation grounds language-model answers in documents \cite{lewis2020}. \TODO{add agricultural advisory and Indic-language speech references}
+
+\section{Method}
+\subsection{Teachers}
+Three EfficientNet-B0 models, pretrained on ImageNet and fine-tuned per crop, classify 6 apple, 4 corn and 10 tomato classes at $224\times224$. Training used a fixed seed, deduplicated data (SHA-256 and perceptual-hash checks) and locked train/validation/test splits.
+
+\subsection{Unified student}
+The 20 crop-specific classes are concatenated into one label space. The student is MobileNetV3-Small \cite{howard2019} with global average pooling, dropout and a 20-way linear head.
+
+\subsection{Distillation loss}
+Teacher probabilities $p^{(c)}$ for the sample's crop $c$ are converted to log-probabilities, softened with temperature $T$ over that crop's classes only, and embedded in the 20-class space with zero mass elsewhere, giving $t_T$. With student logits $z$:
+\begin{equation}
+\mathcal{L} = \alpha\,\mathrm{CE}(y, \mathrm{softmax}(z)) + (1-\alpha)\,T^2\,\mathrm{KL}\big(t_T \,\|\, \mathrm{softmax}(z/T)\big).
+\end{equation}
+$\alpha=1$ recovers the cross-entropy baseline. Teacher targets are computed once on un-augmented training images (cached) for the main results. \TODO{state whether online targets were also run}
+
+\subsection{Evaluation protocol}
+Model selection uses validation macro-F1; the test set is evaluated once. We report unified accuracy and macro-F1 (the student must infer the crop), crop accuracy, and routed accuracy (prediction restricted to the true crop), which is the fair comparison with teachers that are given the crop.
+
+\section{Experimental Setup}
+\TODO{dataset sources and licences, per-class counts, train/val/test sizes, hardware, epochs, optimiser (Adam, cosine decay, $10^{-3}$), batch size 32, augmentation, seeds}. Latency is measured with TensorFlow Lite on a single CPU thread, median of 100 runs. \TODO{add on-device phone numbers if measured}
+
+\section{Results}
+Table~\ref{tab:main} compares teachers and students.
+\input{tables/main.tex}
+\TODO{discuss: accuracy gap to teachers, effect of KD over the CE baseline with seed variance, per-class behaviour of rare classes (Apple Mosaic virus, Apple Rust), crop-confusion rate}
+
+\subsection{Ablations}
+\input{tables/ablation_temperature.tex}
+\input{tables/ablation_alpha.tex}
+\TODO{interpret ablations; single-seed rows carry no variance estimate and should be described cautiously}
+
+\subsection{Attention fidelity}
+Figure~\ref{fig:cam} shows Grad-CAM maps for teacher and student, and Pearson correlation and top-20\% overlap between them are reported over \TODO{N} test images per crop.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../results/gradcam_kd.png}
+\caption{Grad-CAM for teacher and distilled student.}
+\label{fig:cam}
+\end{figure}
+
+\subsection{System integration and answer quality}
+The distilled student is exported to TensorFlow Lite (dynamic-range int8) and served by the Flask backend through the same \texttt{/api/diagnose} contract as before; low-confidence predictions return a re-capture request rather than a guess. A confirmed diagnosis is turned into a question for a retrieval-augmented language model that answers from ICAR crop documents and returns English and Kannada text, which is then spoken with text-to-speech.
+
+To measure whether retrieval helps, we use a fixed set of farmer-style questions written against the indexed documents (20 tomato, 15 chilli), each with the facts a correct answer must contain, plus out-of-corpus and unsafe questions for qualitative review. We report retrieval source hit rate and context fact recall, and answer fact coverage with and without retrieval (same model and prompt), with a paired bootstrap interval on the difference. \TODO{insert numbers from eval/results; add the human rating results (correctness, usefulness, safety) and the number and background of raters}
+
+\TODO{state that the questions were written by the authors from the same documents that are indexed, which favours retrieval; report this as a limitation}
+
+\section{Limitations}
+\TODO{be explicit: lab-style images vs field images, three crops only, class imbalance, no formal user study with farmers, single dataset family, cached teacher targets}
+
+\section{Conclusion}
+\TODO{write after results}
+
+\begin{thebibliography}{99}
+\bibitem{mohanty2016} S.~P. Mohanty, D.~P. Hughes, and M.~Salath\'e, ``Using deep learning for image-based plant disease detection,'' \emph{Frontiers in Plant Science}, vol.~7, 2016.
+\bibitem{hughes2015} D.~P. Hughes and M.~Salath\'e, ``An open access repository of images on plant health to enable the development of mobile disease diagnostics,'' arXiv:1511.08060, 2015.
+\bibitem{tan2019} M.~Tan and Q.~V. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc. ICML}, 2019.
+\bibitem{hinton2015} G.~Hinton, O.~Vinyals, and J.~Dean, ``Distilling the knowledge in a neural network,'' arXiv:1503.02531, 2015.
+\bibitem{sandler2018} M.~Sandler \emph{et al.}, ``MobileNetV2: Inverted residuals and linear bottlenecks,'' in \emph{Proc. CVPR}, 2018.
+\bibitem{howard2019} A.~Howard \emph{et al.}, ``Searching for MobileNetV3,'' in \emph{Proc. ICCV}, 2019.
+\bibitem{lewis2020} P.~Lewis \emph{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc. NeurIPS}, 2020.
+\end{thebibliography}
+
+\end{document}
