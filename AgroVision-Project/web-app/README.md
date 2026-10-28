@@ -18,6 +18,8 @@ agronomy documents, and reads the answer aloud in Kannada.
 - **RAG:** ChromaDB, auto-ingests everything in `backend/data/*.md` on
   first run
 - **AI:** Gemini 2.5 Flash for answering, gTTS for Kannada speech synthesis
+- **Photo diagnosis:** local Keras crop classifier and crop-specific
+  EfficientNet-B0 disease models from `../Agrovision/AgroVision_Models/`
 
 ## Running it
 
@@ -43,6 +45,14 @@ npm run dev
 First backend startup downloads a small embedding model for the RAG
 step (needs internet once, then it's cached) and ingests the reference
 documents into a local ChromaDB store at `backend/chroma_db/`.
+
+Photo diagnosis uses the crop classifier to select Apple, Corn, Potato,
+or Tomato, then routes the same image to that crop's disease model.
+Weights and class mappings must remain in the project-level
+`Agrovision/AgroVision_Models/` directory. The backend requirements
+install PyTorch and Keras to run these models locally. On a mobile
+device, selecting a photo can open the rear camera; the resulting image
+is processed through the same endpoint as an uploaded file.
 
 ## Adding more knowledge base documents
 

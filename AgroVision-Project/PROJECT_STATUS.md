@@ -3,7 +3,7 @@
 ## Done
 - Web app redesign (design system, light/dark, responsive, accessible).
 - KD pipeline (`agrovision-kd/`): teachers, baseline, KD, ablations, TFLite benchmarks, Grad-CAM, LaTeX tables.
-- Student serving in the backend (`backend/student_service.py`), selected by `STUDENT_MODEL_DIR`; falls back to the old vision service.
+- Photo diagnosis in `web-app/backend`: uses the saved crop classifier and four trained disease models in `Agrovision/AgroVision_Models/`; uses an exported student model if `STUDENT_MODEL_DIR` is configured.
 - RAG evaluation (`backend/eval/`): 52 questions, retrieval metrics, RAG vs no-RAG generation scoring, blind human rating sheet. Unit tests pass (`cd backend/eval && python -m unittest test_rag_eval`).
 
 ## Needs your data, compute or keys (cannot be done without them)

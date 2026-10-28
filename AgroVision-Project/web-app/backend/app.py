@@ -19,10 +19,8 @@ Endpoints:
                      ICAR/FAO knowledge base (backend/data/*.md) -> Gemini
                      answers grounded in that context -> returns
                      {"english": ..., "kannada": ..., "sources": [...]}
-  POST /api/diagnose  Photo -> forwards to the separate vision-model repo
-                     (Darshangowda05s/Agrovision-AI) per its documented
-                     contract -> on a successful diagnosis, also asks
-                     Gemini for a grounded English+Kannada explanation
+  POST /api/diagnose  Photo -> local crop classifier -> crop-specific
+                     disease model -> grounded English+Kannada explanation
   POST /api/speak    Kannada text -> gTTS -> mp3 (used right after /api/ask)
   POST /api/tts      English text -> translate to Kannada -> gTTS -> mp3
                      (used by the "paste a report" tab)
@@ -65,6 +63,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import otp_delivery
 import student_service
+import agrovision_service
 
 load_dotenv()
 
@@ -75,21 +74,10 @@ BASE_DIR = Path(__file__).parent
 MAX_CHARS = 2000
 GEMINI_MODEL = "gemini-3.6-flash"
 
-# The vision/disease-detection model lives in a separate repo
-# (Darshangowda05s/Agrovision-AI) and is a different service — this
-# backend never trains or hosts that model itself, it only calls it
-# per that repo's documented contract (docs/05_API_Contract.md):
-# POST {"image": "<base64>", "crop": "tomato"} -> a status-keyed JSON
-# response. Configure where that service runs via VISION_API_URL; it
-# defaults to the FastAPI default port since that repo's backend
-# isn't built yet (Phase 7, not started as of this writing) — this
-# route will return a clear "service unavailable" error until it is.
+# Local AgroVision models are served directly when present. The old
+# external vision endpoint remains a fallback for installations without
+# those weights.
 VISION_API_URL = os.environ.get("VISION_API_URL", "http://127.0.0.1:8000/predict")
-
-# The five crops that repo's taxonomy (docs/04_Taxonomy.md) supports.
-# Chilli is explicitly NOT in this list on their side — it's only
-# covered by this project's separate Kannada RAG knowledge base via
-# the Ask/Paste tabs, not by the vision model.
 VISION_SUPPORTED_CROPS = ["tomato", "potato", "corn", "apple", "grape"]
 
 
@@ -732,34 +720,50 @@ def _diagnosis_to_question(payload: dict) -> str:
     question for Gemini, using the *canonical* disease label (per
     docs/04_Taxonomy.md) rather than the raw disease_id."""
     crop = (payload.get("crop") or "this crop").replace("_", " ")
-    disease = (payload.get("disease") or "").replace("_", " ")
+    disease = (payload.get("disease") or "").split("___")[-1].replace("_", " ").strip()
 
-    if disease == "healthy":
+    if disease.lower() == "healthy":
         return f"My {crop} plant looks healthy. What should I watch for to keep it that way?"
     return f"My {crop} has {disease}, what should I do about it?"
 
 
 @app.post("/api/diagnose")
 def diagnose():
-    """Proxies an image to the vision model service (a separate repo,
-    see VISION_API_URL above) following its documented contract
-    exactly, then — only on a successful diagnosis — asks Gemini for
-    a grounded explanation in English + Kannada, same as /api/ask."""
+    """Run the available local classifier pipeline, with the old external
+    vision endpoint as a fallback, then explain successful diagnoses."""
     if "image" not in request.files:
         return jsonify({"error": "No image file provided."}), 400
 
     image_file = request.files["image"]
     crop = (request.form.get("crop") or "").strip().lower()
 
-    image_bytes = image_file.read()
+    image_bytes = image_file.stream.read(agrovision_service.MAX_IMAGE_SIZE + 1)
     if not image_bytes:
         return jsonify({"error": "Uploaded image is empty."}), 400
+    if len(image_bytes) > agrovision_service.MAX_IMAGE_SIZE:
+        return jsonify({"error": "Photo is too large. Choose an image under 5 MB."}), 413
 
     if student_service.available():
         try:
             result = student_service.predict(image_bytes, crop or None)
         except Exception as exc:  # noqa: BLE001
             return jsonify({"status": "service_unavailable", "error": f"On-device model failed: {exc}"}), 500
+        return _finish_diagnosis(result)
+
+    if agrovision_service.available():
+        try:
+            result = agrovision_service.predict(image_bytes, crop or None)
+        except Exception as exc:  # noqa: BLE001
+            app.logger.exception("Local AgroVision prediction failed")
+            return (
+                jsonify(
+                    {
+                        "status": "service_unavailable",
+                        "error": f"Local AgroVision models could not run: {exc}",
+                    }
+                ),
+                500,
+            )
         return _finish_diagnosis(result)
 
     payload = {"image": base64.b64encode(image_bytes).decode("ascii")}
@@ -890,8 +894,21 @@ def health():
             "status": "ok",
             "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
             "otp_channels": otp_delivery.channels_available(),
-            "vision_backend": "student" if student_service.available() else "http",
+            "vision_backend": (
+                "student"
+                if student_service.available()
+                else "agrovision"
+                if agrovision_service.available()
+                else "http"
+            ),
             "student_crops": student_service.supported_crops(),
+            "vision_crops": (
+                student_service.supported_crops()
+                if student_service.available()
+                else agrovision_service.supported_crops()
+                if agrovision_service.available()
+                else VISION_SUPPORTED_CROPS
+            ),
             "rag_ready": rag_ready,
             "rag_chunk_count": doc_count,
         }

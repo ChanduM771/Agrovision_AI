@@ -52,15 +52,15 @@ export const VISION_SUPPORTED_CROPS = [
   "potato",
   "corn",
   "apple",
-  "grape",
 ] as const;
 
 export async function fetchVisionCrops(): Promise<string[]> {
   try {
     const res = await fetch("/api/health");
     if (!res.ok) return [...VISION_SUPPORTED_CROPS];
-    const data = (await res.json()) as { vision_backend?: string; student_crops?: string[] };
-    if (data.vision_backend === "student" && data.student_crops?.length) return data.student_crops;
+    const data = (await res.json()) as { vision_crops?: string[]; student_crops?: string[] };
+    const supported = data.vision_crops ?? data.student_crops;
+    if (supported?.length) return supported;
   } catch {
     return [...VISION_SUPPORTED_CROPS];
   }

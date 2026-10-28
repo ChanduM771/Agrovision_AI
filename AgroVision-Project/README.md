@@ -16,7 +16,7 @@ ICAR/FAO agronomy references, spoken back in Kannada.
 | **Ask AgroVision** — Gemini-powered Q&A grounded in a ChromaDB RAG pipeline over ICAR tomato/chilli documents, answered in Kannada TTS | ✅ Working |
 | **Paste a report** — same voice pipeline applied to existing English text | ✅ Working |
 | **Sign up / sign in** — real accounts, hashed passwords, email OTP verification (console fallback in dev) | ✅ Working |
-| **Diagnose photo** — uploads to the vision model's API contract | ⚠️ Frontend ready; vision-model service not yet deployed |
+| **Diagnose photo** — detects the crop, routes to its local disease model, and returns a Kannada explanation | ✅ Uses the trained models in `Agrovision/AgroVision_Models/` |
 
 ## Tech stack
 
@@ -32,13 +32,18 @@ web-app/            React + TypeScript frontend, Flask backend — fully working
 vision-model/        Unmodified clone of Agrovision-AI, included for reference — early stage, dataset prep phase
 ```
 
-`web-app/backend/app.py`'s `/api/diagnose` route calls `POST /predict`
-on the separate [`Agrovision-AI`](https://github.com/Darshangowda05s/Agrovision-AI)
-vision-model repo — it isn't part of this project and needs to be run
-on its own (see `VISION_API_URL` in the backend, default
-`http://127.0.0.1:8000/predict`). Until that service is started, the
-Diagnose tab correctly shows "the vision model service isn't running"
-instead of failing silently.
+`/api/diagnose` runs the local four-crop classifier first and routes the
+image to the corresponding Apple, Corn, Potato, or Tomato EfficientNet
+disease model. The saved crop-classifier head expects the concatenated
+features from those four models. The older `VISION_API_URL` service is
+used only when the local model files are absent. On phones, the photo
+picker can open the camera; uploaded and captured images use the same
+pipeline.
+
+The local model files are expected at
+`Agrovision/AgroVision_Models/models/` with their class mappings in
+`Agrovision/AgroVision_Models/class_mappings/`. The backend requirements
+include Keras and PyTorch for local inference.
 
 ## Getting started
 
@@ -64,8 +69,7 @@ local ChromaDB store.
 
 ## Roadmap
 
-- [ ] Build out `Agrovision-AI`'s `apps/api` into a real FastAPI service implementing the documented API contract
-- [ ] Run that service alongside this backend and wire the Diagnose tab end-to-end
+- [ ] Calibrate crop/disease confidence and out-of-distribution abstention using held-out data
 - [ ] Publish findings (targeting CVMI 2026)
 
 ## License

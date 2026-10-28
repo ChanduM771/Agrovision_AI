@@ -31,6 +31,7 @@ export default function DiagnoseCard() {
   const { text } = useLanguage();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -75,6 +76,7 @@ export default function DiagnoseCard() {
     setResult(null);
     setStatus("idle");
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
   }
 
   async function handleDiagnose() {
@@ -169,6 +171,15 @@ export default function DiagnoseCard() {
           className="visually-hidden"
           aria-labelledby="photo-label"
         />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileChange}
+          className="visually-hidden"
+          aria-labelledby="photo-label"
+        />
         {previewUrl ? (
           <div className="preview">
             <img src={previewUrl} alt="Selected leaf" className="preview__img" />
@@ -178,6 +189,9 @@ export default function DiagnoseCard() {
               </span>
               <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileInputRef.current?.click()}>
                 {text.changePhoto}
+              </button>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => cameraInputRef.current?.click()}>
+                Take photo
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={clearPhoto}>
                 Remove
@@ -200,9 +214,12 @@ export default function DiagnoseCard() {
               </svg>
             </span>
             <p className="dropzone__title">Drop a leaf photo here</p>
-            <p className="dropzone__hint">JPG or PNG. A close, well-lit shot of one leaf works best.</p>
+            <p className="dropzone__hint">Choose a photo or take one with your camera. A close, well-lit shot of one leaf works best.</p>
             <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileInputRef.current?.click()}>
               {text.choosePhoto}
+            </button>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => cameraInputRef.current?.click()}>
+              Take photo
             </button>
           </div>
         )}

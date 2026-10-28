@@ -1,0 +1,239 @@
+"""Local crop detection and crop-specific disease inference."""
+
+import io
+import json
+import logging
+import os
+import tempfile
+import threading
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+logger = logging.getLogger(__name__)
+
+MODEL_DIR = (
+    Path(__file__).resolve().parents[2]
+    / "Agrovision"
+    / "AgroVision_Models"
+)
+MODELS_DIR = MODEL_DIR / "models"
+MAPPINGS_DIR = MODEL_DIR / "class_mappings"
+# Keras directory-based training orders class folders alphabetically.
+CROP_CLASS_ORDER = ("apple", "corn", "potato", "tomato")
+IMAGE_SIZE = (224, 224)
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+_lock = threading.Lock()
+_models = None
+
+
+def available() -> bool:
+    """Return whether all weights and mappings for the local pipeline exist."""
+    required = [
+        MODELS_DIR / f"{crop.title()}_EfficientNetB0.keras"
+        for crop in CROP_CLASS_ORDER
+    ]
+    required.extend(
+        MAPPINGS_DIR / f"{crop}_class_mapping.json"
+        for crop in CROP_CLASS_ORDER
+    )
+    if not all(path.is_file() for path in required):
+        return False
+    crop_model_path = MODELS_DIR / "best_crop_classifier.keras"
+    if crop_model_path.is_file():
+        return True
+    return (
+        crop_model_path.is_dir()
+        and (crop_model_path / "config.json").is_file()
+        and (crop_model_path / "metadata.json").is_file()
+        and (crop_model_path / "model.weights.h5").is_file()
+    )
+
+
+def supported_crops() -> list[str]:
+    return list(CROP_CLASS_ORDER) if available() else []
+
+
+def _load_model(keras, model_path: Path):
+    """Load a Keras bundle, repacking an extracted .keras directory if needed."""
+    if not model_path.is_dir():
+        return keras.models.load_model(model_path, compile=False)
+
+    with tempfile.TemporaryDirectory(prefix="agrovision-model-") as temp_dir:
+        archive_path = Path(temp_dir) / model_path.name
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for item in model_path.rglob("*"):
+                if item.is_file():
+                    archive.write(item, item.relative_to(model_path).as_posix())
+        return keras.models.load_model(archive_path, compile=False)
+
+
+def _load_models():
+    global _models
+    with _lock:
+        if _models is not None:
+            return _models
+
+        if not available():
+            raise RuntimeError(
+                f"AgroVision model files were not found under {MODEL_DIR}"
+            )
+
+        os.environ["KERAS_BACKEND"] = "torch"
+        try:
+            import keras
+        except ImportError as exc:
+            raise RuntimeError(
+                "The local AgroVision models require Keras and PyTorch. "
+                "Install the web-app backend requirements."
+            ) from exc
+
+        disease_models = {}
+        feature_models = {}
+        class_names = {}
+        feature_sizes = []
+
+        for crop in CROP_CLASS_ORDER:
+            model_path = MODELS_DIR / f"{crop.title()}_EfficientNetB0.keras"
+            model = _load_model(keras, model_path)
+            if len(model.layers) < 2:
+                raise RuntimeError(f"Unexpected model architecture in {model_path}")
+
+            feature_model = keras.Model(
+                inputs=model.input,
+                outputs=model.layers[-2].output,
+                name=f"{crop}_feature_extractor",
+            )
+            feature_shape = feature_model.output_shape
+            if len(feature_shape) != 2 or feature_shape[-1] is None:
+                raise RuntimeError(
+                    f"Expected a pooled feature vector from {model_path}; "
+                    f"got {feature_shape}"
+                )
+
+            mapping_path = MAPPINGS_DIR / f"{crop}_class_mapping.json"
+            raw_mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+            class_names[crop] = {
+                int(index): name for name, index in raw_mapping.items()
+            }
+            if model.output_shape[-1] != len(class_names[crop]):
+                raise RuntimeError(
+                    f"Class mapping does not match model output for {crop}"
+                )
+
+            disease_models[crop] = model
+            feature_models[crop] = feature_model
+            feature_sizes.append(int(feature_shape[-1]))
+
+        crop_model = _load_model(
+            keras,
+            MODELS_DIR / "best_crop_classifier.keras",
+        )
+        expected_features = sum(feature_sizes)
+        if crop_model.input_shape[-1] != expected_features:
+            raise RuntimeError(
+                "The crop classifier expects "
+                f"{crop_model.input_shape[-1]} features, but the four disease "
+                f"models provide {expected_features}. The matching feature "
+                "extractor is not available."
+            )
+        if crop_model.output_shape[-1] != len(CROP_CLASS_ORDER):
+            raise RuntimeError(
+                "The crop classifier output does not match the four supported "
+                "crop labels."
+            )
+
+        _models = (
+            disease_models,
+            feature_models,
+            class_names,
+            crop_model,
+            keras,
+        )
+        logger.info("Loaded local AgroVision crop and disease models from %s", MODEL_DIR)
+        return _models
+
+
+def predict(image_bytes: bytes, selected_crop: str | None = None) -> dict:
+    """Identify the crop, then route the image to its disease classifier."""
+    if len(image_bytes) > MAX_IMAGE_SIZE:
+        return {
+            "status": "unknown_disease",
+            "message": "The photo is too large. Choose an image under 5 MB.",
+        }
+
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            image.load()
+    except (UnidentifiedImageError, OSError, ValueError):
+        return {
+            "status": "unknown_disease",
+            "message": "That file could not be read as an image. Choose a JPG, PNG, or WebP photo.",
+        }
+
+    image = image.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
+    batch = np.expand_dims(np.asarray(image, dtype=np.float32), axis=0)
+
+    disease_models, feature_models, class_names, crop_model, keras = _load_models()
+    feature_vectors = [
+        np.asarray(
+            keras.ops.convert_to_numpy(
+                feature_models[crop](batch, training=False)
+            )
+        )[0]
+        for crop in CROP_CLASS_ORDER
+    ]
+    crop_features = np.concatenate(feature_vectors, axis=0)[None, :]
+    crop_scores = np.asarray(
+        keras.ops.convert_to_numpy(crop_model(crop_features, training=False))
+    )[0]
+    detected_crop = CROP_CLASS_ORDER[int(np.argmax(crop_scores))]
+
+    requested_crop = (selected_crop or "").strip().lower()
+    if requested_crop == "maize":
+        requested_crop = "corn"
+    if requested_crop and requested_crop not in CROP_CLASS_ORDER:
+        return {
+            "status": "unknown_crop",
+            "message": (
+                "The local AgroVision models support apple, corn, potato, and "
+                "tomato. Leave crop on auto-detect or choose a supported crop."
+            ),
+        }
+    if requested_crop and requested_crop != detected_crop:
+        return {
+            "status": "unknown_crop",
+            "crop": detected_crop,
+            "message": (
+                f"The crop classifier detected {detected_crop}, but "
+                f"{requested_crop} was selected. Choose {detected_crop} or "
+                "switch crop to auto-detect."
+            ),
+        }
+
+    probabilities = np.asarray(
+        keras.ops.convert_to_numpy(
+            disease_models[detected_crop](batch, training=False)
+        )
+    )[0]
+    class_index = int(np.argmax(probabilities))
+    disease = class_names[detected_crop].get(class_index)
+    if disease is None:
+        raise RuntimeError(
+            f"No class mapping exists for {detected_crop} output {class_index}"
+        )
+
+    return {
+        "status": "success",
+        "taxonomy_version": "agrovision-efficientnet-v1",
+        "crop": detected_crop,
+        "crop_id": detected_crop,
+        "disease": disease,
+        "disease_id": disease,
+        "confidence": round(float(probabilities[class_index]), 4),
+        "model": f"{detected_crop.title()}_EfficientNetB0.keras",
+    }
