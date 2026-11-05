@@ -21,7 +21,7 @@ const PROOF = [
 const CAPABILITIES = [
   {
     title: "Diagnose from a photo",
-    body: "Upload a leaf photo and get the likely disease, detected lesions with confidence, and a plain-language remedy.",
+    body: "Upload a leaf photo and get the likely disease, confidence, and a plain-language remedy.",
     icon: icon(<><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8z" /><circle cx="12" cy="13.5" r="3.2" /></>),
   },
   {

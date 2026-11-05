@@ -1,3 +1,5 @@
+import json
+import io
 import os
 import sqlite3
 import sys
@@ -340,6 +342,189 @@ class Migration(unittest.TestCase):
             c.execute("INSERT INTO users (name, phone, password_hash) VALUES ('Ph2', '+911234567891', 'h')")
             c.commit()
             c.close()
+
+
+class RagIndex(unittest.TestCase):
+    class Collection:
+        def __init__(self):
+            self.records = {}
+            self.metadata = {}
+
+        def count(self):
+            return len(self.records)
+
+        def get(self, include=None):
+            return {"ids": list(self.records)}
+
+        def delete(self, ids):
+            for record_id in ids:
+                self.records.pop(record_id, None)
+
+        def add(self, ids, documents, metadatas):
+            for record_id, document, metadata in zip(ids, documents, metadatas):
+                self.records[record_id] = (document, metadata)
+
+        def modify(self, metadata):
+            self.metadata = metadata
+
+    def test_source_changes_are_synced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            advice_path = data_dir / "disease_advice.json"
+            advice_path.write_text("{}", encoding="utf-8")
+            tomato = data_dir / "tomato.md"
+            tomato.write_text("## Overview\n" + "Original tomato guidance. " * 3, encoding="utf-8")
+            collection = self.Collection()
+
+            with (
+                mock.patch.object(backend, "DATA_DIR", data_dir),
+                mock.patch.object(backend, "DISEASE_ADVICE_PATH", advice_path),
+            ):
+                self.assertEqual(backend.ingest_documents(collection), 1)
+                initial_manifest = collection.metadata["source_manifest"]
+                self.assertIn("Original", collection.records["tomato-0"][0])
+
+                tomato.write_text("## Overview\n" + "Updated tomato guidance. " * 3, encoding="utf-8")
+                self.assertEqual(backend.ingest_documents(collection), 1)
+                self.assertNotEqual(collection.metadata["source_manifest"], initial_manifest)
+                self.assertIn("Updated", collection.records["tomato-0"][0])
+
+                chilli = data_dir / "chilli.md"
+                chilli.write_text("## Overview\n" + "Chilli guidance. " * 3, encoding="utf-8")
+                self.assertEqual(backend.ingest_documents(collection), 2)
+                self.assertIn("chilli-0", collection.records)
+
+                tomato.unlink()
+                self.assertEqual(backend.ingest_documents(collection), 1)
+                self.assertEqual(list(collection.records), ["chilli-0"])
+
+    def test_curated_remedies_are_indexed_with_crop_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            advice_path = data_dir / "disease_advice.json"
+            advice_path.write_text(
+                json.dumps(
+                    {
+                        "Corn_(maize)___Common_rust_": {
+                            "display_name": "Common Rust",
+                            "crop": "Corn",
+                            "symptoms": ["Rust-colored leaf pustules"],
+                            "treatment_steps": [{"step": 1, "text": "Remove debris"}],
+                            "products": [
+                                {
+                                    "name": "Product A",
+                                    "active_ingredient": "Ingredient A",
+                                    "type": "Fungicide",
+                                    "group": "FRAC M3",
+                                    "dose": "2 g per litre",
+                                    "interval_days": 7,
+                                    "phi_days": 3,
+                                }
+                            ],
+                            "prevention": ["Rotate crops"],
+                            "aliases": ["Corn Rust"],
+                            "organic_options": ["Neem oil"],
+                            "safety": ["Wear protective clothing"],
+                            "best_time_to_spray": "Early morning",
+                            "consult_expert_if": "Disease continues",
+                            "label_note": "Follow label directions.",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            collection = self.Collection()
+
+            with (
+                mock.patch.object(backend, "DATA_DIR", data_dir),
+                mock.patch.object(backend, "DISEASE_ADVICE_PATH", advice_path),
+            ):
+                self.assertEqual(backend.ingest_documents(collection), 1)
+
+            document, metadata = collection.records[
+                "disease-advice-corn-maize-common-rust"
+            ]
+            self.assertIn("Rust-colored leaf pustules", document)
+            self.assertIn("Remove debris", document)
+            self.assertIn("2 g per litre", document)
+            self.assertIn("Wear protective clothing", document)
+            self.assertIn("Early morning", document)
+            self.assertIn("Corn Rust", document)
+            self.assertEqual(metadata["crop"], "corn")
+            self.assertEqual(metadata["kind"], "disease_advice")
+
+
+class DiagnosisAdvice(unittest.TestCase):
+    def setUp(self):
+        backend._disease_advice = None
+
+    def test_curated_advice_covers_every_model_class(self):
+        advice = json.loads(backend.DISEASE_ADVICE_PATH.read_text(encoding="utf-8"))
+        normalize = lambda value: "".join(
+            character for character in value.lower() if character.isalnum()
+        )
+        advice_keys = {
+            normalize(alias)
+            for key, entry in advice.items()
+            for alias in (key, *entry.get("aliases", []))
+        }
+        mappings_dir = (
+            backend.BASE_DIR.parent.parent
+            / "AgroVision_Models"
+            / "class_mappings"
+        )
+
+        for mapping_path in mappings_dir.glob("*_class_mapping.json"):
+            mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+            for disease in mapping:
+                with self.subTest(disease=disease):
+                    self.assertIn(normalize(disease), advice_keys)
+                    result = backend._curated_diagnosis_advice(
+                        {"disease": disease}
+                    )
+                    self.assertIn("Recommended actions:", result["english"])
+                    self.assertTrue(result["sources"])
+                    matching_entry = next(
+                        entry
+                        for key, entry in advice.items()
+                        if normalize(disease)
+                        in {
+                            normalize(alias)
+                            for alias in (key, *entry.get("aliases", []))
+                        }
+                    )
+                    if matching_entry.get("safety"):
+                        self.assertIn("Safety:", result["english"])
+
+    def test_curated_remedy_is_used_without_gemini(self):
+        with (
+            mock.patch.object(backend.student_service, "available", return_value=False),
+            mock.patch.object(backend.agrovision_service, "available", return_value=True),
+            mock.patch.object(
+                backend.agrovision_service,
+                "predict",
+                return_value={
+                    "status": "success",
+                    "crop": "apple",
+                    "disease": "Apple___Apple_scab",
+                },
+            ),
+            mock.patch.object(backend, "generate_grounded_answer") as generate_answer,
+        ):
+            response = backend.app.test_client().post(
+                "/api/diagnose",
+                data={"image": (io.BytesIO(b"image"), "leaf.jpg")},
+            )
+
+        body = response.get_json()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Remove fallen leaves and fruit", body["english"])
+        self.assertEqual(
+            body["sources"], ["disease_advice.json"]
+        )
+        self.assertIn("Mancozeb 75% WP", body["english"])
+        self.assertIn("2.5 g per litre", body["english"])
+        generate_answer.assert_not_called()
 
 
 if __name__ == "__main__":

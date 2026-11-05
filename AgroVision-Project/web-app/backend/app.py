@@ -455,6 +455,8 @@ init_db()
 CHROMA_DIR = BASE_DIR / "chroma_db"
 DATA_DIR = BASE_DIR / "data"
 COLLECTION_NAME = "agrovision_docs"
+DISEASE_ADVICE_PATH = BASE_DIR / "data" / "disease_advice.json"
+_disease_advice = None
 
 _chroma_client = None
 _collection = None
@@ -472,9 +474,69 @@ def infer_crop(filename: str) -> str:
     stem = filename.lower()
     if "tomato" in stem:
         return "tomato"
+    if "apple" in stem:
+        return "apple"
+    if "potato" in stem:
+        return "potato"
+    if "corn" in stem or "maize" in stem:
+        return "corn"
     if "chilli" in stem or "chili" in stem:
         return "chilli"
     return "general"
+
+
+def _advice_document(disease_key: str, advice: dict) -> tuple[str, str]:
+    """Build searchable text and crop metadata for one curated remedy."""
+    crop = infer_crop(disease_key)
+    title = advice.get("display_name") or disease_key.replace("_", " ")
+    sections = [
+        f"Disease: {title}",
+        f"Crop: {advice.get('crop') or crop}",
+        f"Aliases: {', '.join(advice.get('aliases', []))}",
+    ]
+    for label, field in (
+        ("Symptoms", "symptoms"),
+        ("Treatment", "treatment_steps"),
+        ("Products", "products"),
+        ("Prevention", "prevention"),
+        ("Organic options", "organic_options"),
+        ("Safety", "safety"),
+        ("Similar diseases", "similar_to"),
+    ):
+        values = advice.get(field, [])
+        if values:
+            if field == "treatment_steps":
+                text = "; ".join(
+                    item["text"] for item in values if item.get("text")
+                )
+            elif field == "products":
+                text = "; ".join(
+                    ", ".join(
+                        value
+                        for value in (
+                            item.get("name"),
+                            item.get("active_ingredient"),
+                            item.get("type"),
+                            item.get("group"),
+                            item.get("dose"),
+                        )
+                        if value
+                    )
+                    for item in values
+                    if item.get("name")
+                )
+            else:
+                text = "; ".join(str(item) for item in values)
+            if text:
+                sections.append(f"{label}: {text}")
+    for label, field in (
+        ("Best time to spray", "best_time_to_spray"),
+        ("Consult an expert if", "consult_expert_if"),
+        ("Pesticide label guidance", "label_note"),
+    ):
+        if advice.get(field):
+            sections.append(f"{label}: {advice[field]}")
+    return "\n".join(sections), crop
 
 
 def get_collection():
@@ -482,31 +544,67 @@ def get_collection():
     if _collection is None:
         _chroma_client = chromadb.PersistentClient(path=str(CHROMA_DIR))
         _collection = _chroma_client.get_or_create_collection(COLLECTION_NAME)
-        if _collection.count() == 0:
-            ingest_documents(_collection)
+    ingest_documents(_collection)
     return _collection
 
 
 def ingest_documents(collection) -> int:
-    """Reads every .md file in backend/data/, chunks it, and loads it
-    into the vector store. Safe to call repeatedly — only runs when
-    the collection is empty."""
-    if not DATA_DIR.exists():
-        return 0
-
+    """Synchronize Markdown references and curated remedies into ChromaDB."""
     ids, docs, metadatas = [], [], []
-    for path in sorted(DATA_DIR.glob("*.md")):
+    manifest = hashlib.sha256()
+    paths = sorted(DATA_DIR.glob("*.md")) if DATA_DIR.exists() else []
+    for path in paths:
         if path.name.lower() == "readme.md":
             continue
-        crop = infer_crop(path.stem)
         text = path.read_text(encoding="utf-8")
+        manifest.update(path.name.encode("utf-8"))
+        manifest.update(b"\0")
+        manifest.update(text.encode("utf-8"))
+        manifest.update(b"\0")
+        crop = infer_crop(path.stem)
         for i, chunk in enumerate(chunk_markdown(text)):
             ids.append(f"{path.stem}-{i}")
             docs.append(chunk)
-            metadatas.append({"source": path.name, "crop": crop})
+            metadatas.append({"source": path.name, "crop": crop, "kind": "reference"})
 
-    if docs:
-        collection.add(ids=ids, documents=docs, metadatas=metadatas)
+    advice_path = DISEASE_ADVICE_PATH
+    if advice_path.is_file():
+        advice_text = advice_path.read_text(encoding="utf-8")
+        manifest.update(advice_path.name.encode("utf-8"))
+        manifest.update(b"\0")
+        manifest.update(advice_text.encode("utf-8"))
+        manifest.update(b"\0")
+        advice_entries = json.loads(advice_text)
+        if not isinstance(advice_entries, dict):
+            raise ValueError(f"{advice_path} must contain a JSON object.")
+        for disease_key, advice in advice_entries.items():
+            document, crop = _advice_document(disease_key, advice)
+            advice_id = re.sub(r"[^a-z0-9]+", "-", disease_key.lower()).strip("-")
+            ids.append(f"disease-advice-{advice_id}")
+            docs.append(document)
+            metadatas.append(
+                {
+                    "source": advice_path.name,
+                    "crop": crop,
+                    "kind": "disease_advice",
+                    "disease_key": disease_key,
+                }
+            )
+
+    source_manifest = manifest.hexdigest()
+    current_count = collection.count()
+    stored_manifest = (collection.metadata or {}).get("source_manifest")
+    if stored_manifest != source_manifest or (current_count == 0 and docs):
+        if current_count:
+            existing_ids = collection.get(include=[])["ids"]
+            if existing_ids:
+                collection.delete(ids=existing_ids)
+        if docs:
+            collection.add(ids=ids, documents=docs, metadatas=metadatas)
+        metadata = dict(collection.metadata or {})
+        metadata["source_manifest"] = source_manifest
+        collection.modify(metadata=metadata)
+
     return len(docs)
 
 
@@ -727,6 +825,104 @@ def _diagnosis_to_question(payload: dict) -> str:
     return f"My {crop} has {disease}, what should I do about it?"
 
 
+def _curated_diagnosis_advice(payload: dict) -> dict | None:
+    """Return stored treatment advice for a model class, when available."""
+    global _disease_advice
+    if _disease_advice is None:
+        with DISEASE_ADVICE_PATH.open(encoding="utf-8") as file:
+            _disease_advice = json.load(file)
+        if not isinstance(_disease_advice, dict):
+            raise ValueError("Disease advice file must contain a JSON object.")
+        if not isinstance(_disease_advice, dict):
+            raise ValueError("Disease advice file must contain a JSON object.")
+
+    disease = payload.get("disease_id") or payload.get("disease") or ""
+    normalized_disease = re.sub(r"[^a-z0-9]", "", disease.lower())
+    matched = next(
+        (
+            (key, entry)
+            for key, entry in _disease_advice.items()
+            if normalized_disease
+            in {
+                re.sub(r"[^a-z0-9]", "", alias.lower())
+                for alias in (key, *entry.get("aliases", []))
+            }
+        ),
+        None,
+    )
+    if not matched:
+        return None
+    _, advice = matched
+
+    lines = ["Recommended actions:"]
+    lines.extend(
+        f"{item.get('step', index)}. {item['text']}"
+        for index, item in enumerate(advice.get("treatment_steps", []), start=1)
+        if item.get("text")
+    )
+    products = [
+        item for item in advice.get("products", []) if item.get("name")
+    ]
+    if products:
+        lines.append("")
+        lines.append("Products:")
+        for item in products:
+            details = [
+                value
+                for value in (
+                    item.get("active_ingredient"),
+                    item.get("type"),
+                    item.get("group"),
+                    item.get("dose"),
+                    (
+                        f"repeat every {item['interval_days']} days"
+                        if item.get("interval_days") is not None
+                        else None
+                    ),
+                    (
+                        f"pre-harvest interval: {item['phi_days']} days"
+                        if item.get("phi_days") is not None
+                        else None
+                    ),
+                )
+                if value
+            ]
+            lines.append(
+                f"- {item['name']}"
+                + (f": {', '.join(details)}" if details else "")
+            )
+    organic_options = advice.get("organic_options", [])
+    if organic_options:
+        lines.extend(["", "Organic options:"])
+        lines.extend(f"- {item}" for item in organic_options)
+    prevention = advice.get("prevention", [])
+    if prevention:
+        lines.extend(["", "Prevention:"])
+        lines.extend(f"- {item}" for item in prevention)
+    if advice.get("best_time_to_spray"):
+        lines.extend(["", f"Best time to spray: {advice['best_time_to_spray']}"])
+    safety = advice.get("safety", [])
+    if safety:
+        lines.extend(["", "Safety:"])
+        lines.extend(f"- {item}" for item in safety)
+    if advice.get("consult_expert_if"):
+        lines.extend(["", f"Consult an expert if: {advice['consult_expert_if']}"])
+    if advice.get("label_note"):
+        lines.extend(["", advice["label_note"]])
+    else:
+        lines.extend(
+            [
+                "",
+                "Follow the product label and confirm pesticide use with a local "
+                "agriculture officer.",
+            ]
+        )
+    return {
+        "english": "\n".join(lines),
+        "sources": [DISEASE_ADVICE_PATH.name],
+    }
+
+
 @app.post("/api/diagnose")
 def diagnose():
     """Run the available local classifier pipeline, with the old external
@@ -807,9 +1003,19 @@ def diagnose():
 def _finish_diagnosis(result: dict):
     """Statuses per docs/05_API_Contract.md: unknown_crop, unknown_disease,
     and low_confidence_recapture_needed all pass through as-is — the
-    frontend shows their `message` field directly. Only `success`
-    gets the extra Gemini + Kannada layer."""
+    frontend shows their `message` field directly. Successful diagnoses
+    use curated advice when a matching disease entry is available."""
     if result.get("status") != "success":
+        return jsonify(result)
+
+    advice_error = None
+    try:
+        advice = _curated_diagnosis_advice(result)
+    except (OSError, ValueError, TypeError) as exc:
+        app.logger.exception("Could not load curated disease advice")
+        advice_error = f"Stored disease advice could not be loaded: {exc}"
+    if advice:
+        result.update(advice)
         return jsonify(result)
 
     question = _diagnosis_to_question(result)
@@ -819,7 +1025,9 @@ def _finish_diagnosis(result: dict):
         # The diagnosis itself succeeded — still return it — just flag
         # that the explanation layer failed, rather than losing the
         # diagnosis entirely.
-        result["explanation_error"] = exc.message
+        result["explanation_error"] = (
+            f"{advice_error} {exc.message}" if advice_error else exc.message
+        )
         return jsonify(result)
 
     result.update(answer)

@@ -11,6 +11,30 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Run AgroVision frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				".\\AgroVision-Project\\web-app",
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Start AgroVision web app",
+			"type": "shell",
+			"command": "Set-Location .\\AgroVision-Project\\web-app; if (Test-Path node_modules) { npm run dev -- --host 0.0.0.0 } else { npm install; if ($?) { npm run dev -- --host 0.0.0.0 } }",
+			"isBackground": true,
+			"problemMatcher": []
 		}
 	]
 }

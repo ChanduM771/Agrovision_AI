@@ -131,7 +131,6 @@ export default function DiagnoseCard() {
   }
 
   const busy = status === "diagnosing" || status === "speaking";
-  const lesions = result?.lesions ?? result?.bounding_boxes ?? [];
   const confidencePct = typeof result?.confidence === "number" ? Math.round(result.confidence * 100) : null;
 
   return (
@@ -273,22 +272,6 @@ export default function DiagnoseCard() {
               </div>
             )}
           </dl>
-
-          <div className="block">
-            <h3 className="block__title">{text.detectedLesions}</h3>
-            {lesions.length > 0 ? (
-              <ul className="lesions">
-                {lesions.map((lesion, index) => (
-                  <li key={`${lesion.label}-${index}`}>
-                    <span>{formatLabel(lesion.label)}</span>
-                    <span className="chip">{Math.round(lesion.confidence * 100)}%</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="tool__hint">{text.noLesions}</p>
-            )}
-          </div>
 
           <div className="block">
             <h3 className="block__title">{text.remedy}</h3>

@@ -43,8 +43,11 @@ npm run dev
    the server on `127.0.0.1:5000`
 
 First backend startup downloads a small embedding model for the RAG
-step (needs internet once, then it's cached) and ingests the reference
-documents into a local ChromaDB store at `backend/chroma_db/`.
+step (needs internet once, then it's cached) and indexes the reference
+documents into a local ChromaDB store at `backend/chroma_db/`. The
+backend checks the Markdown source files against the index when it
+accesses the collection, and rebuilds the index if a file is added,
+edited, or removed.
 
 Photo diagnosis uses the crop classifier to select Apple, Corn, Potato,
 or Tomato, then routes the same image to that crop's disease model.
@@ -54,10 +57,17 @@ install PyTorch and Keras to run these models locally. On a mobile
 device, selecting a photo can open the rear camera; the resulting image
 is processed through the same endpoint as an uploaded file.
 
+The shared ChromaDB index also includes searchable symptom, treatment,
+product, and prevention text from `backend/data/disease_advice.json`.
+Farmer questions can retrieve this advice semantically alongside the
+Markdown references. Photo diagnosis uses the model's exact disease class
+to select its curated remedy, avoiding an approximate vector match when
+the classifier already provides a specific label.
+
 ## Adding more knowledge base documents
 
-Drop more `.md` files into `backend/data/`, delete `backend/chroma_db/`
-so it re-ingests everything, and restart the backend. Each `##`/`###`
-heading in a doc becomes its own retrievable chunk — see the existing
-files in `backend/data/` for the format that works best (one
-symptom → cause → action block per disease/pest).
+Drop more `.md` files into `backend/data/`; the backend automatically
+updates the ChromaDB index the next time it accesses the collection.
+Each `##`/`###` heading in a doc becomes its own retrievable chunk —
+see the existing files in `backend/data/` for the format that works
+best (one symptom → cause → action block per disease/pest).

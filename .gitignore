@@ -1,0 +1,15 @@
+# Local Python environments
+/.venv/
+/.venv-*/
+/venv/
+
+# Local secrets and runtime state
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__/
+**/*.py[cod]
+**/chroma_db/
+**/node_modules/
+**/dist/
+**/uploads/

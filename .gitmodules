@@ -1,0 +1,3 @@
+[submodule "AgroVision-Project/Agrovision"]
+	path = AgroVision-Project/Agrovision
+	url = https://github.com/ChanduM771/just_models.git

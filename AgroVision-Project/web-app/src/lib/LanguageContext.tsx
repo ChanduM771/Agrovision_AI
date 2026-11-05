@@ -18,8 +18,6 @@ type Copy = {
   plantName: string;
   disease: string;
   remedy: string;
-  detectedLesions: string;
-  noLesions: string;
   askTitle: string;
   yourQuestion: string;
   askButton: string;
@@ -31,13 +29,13 @@ const copy: Record<Language, Copy> = {
   en: {
     voiceTool: "Voice tool", howItWorks: "How it works", about: "About", signIn: "Sign in", signUp: "Sign up", signOut: "Sign out",
     diagnosePhoto: "Diagnose photo", askAgroVision: "Ask AgroVision", pasteReport: "Paste a report", diagnoseTitle: "Diagnose from a photo",
-    choosePhoto: "Choose a photo", changePhoto: "Change photo", plantName: "Plant name", disease: "Disease", remedy: "Remedy", detectedLesions: "Detected lesions", noLesions: "No lesions detected in this image.",
+    choosePhoto: "Choose a photo", changePhoto: "Change photo", plantName: "Plant name", disease: "Disease", remedy: "Remedy",
     askTitle: "Ask AgroVision AI", yourQuestion: "Your question", askButton: "Ask AgroVision", pasteTitle: "Read an existing report aloud", speakButton: "Speak in Kannada",
   },
   kn: {
     voiceTool: "ಧ್ವನಿ ಸಾಧನ", howItWorks: "ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ", about: "ನಮ್ಮ ಬಗ್ಗೆ", signIn: "ಪ್ರವೇಶಿಸಿ", signUp: "ನೋಂದಣಿ", signOut: "ನಿರ್ಗಮಿಸಿ",
     diagnosePhoto: "ಫೋಟೋದಿಂದ ರೋಗನಿರ್ಣಯ", askAgroVision: "AgroVision ಅನ್ನು ಕೇಳಿ", pasteReport: "ವರದಿಯನ್ನು ಅಂಟಿಸಿ", diagnoseTitle: "ಫೋಟೋದಿಂದ ರೋಗನಿರ್ಣಯ",
-    choosePhoto: "ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ", changePhoto: "ಫೋಟೋ ಬದಲಾಯಿಸಿ", plantName: "ಸಸ್ಯದ ಹೆಸರು", disease: "ರೋಗ", remedy: "ಪರಿಹಾರ", detectedLesions: "ಕಂಡುಬಂದ ಗಾಯಗಳು", noLesions: "ಈ ಚಿತ್ರದಲ್ಲಿ ಯಾವುದೇ ಗಾಯಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
+    choosePhoto: "ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ", changePhoto: "ಫೋಟೋ ಬದಲಾಯಿಸಿ", plantName: "ಸಸ್ಯದ ಹೆಸರು", disease: "ರೋಗ", remedy: "ಪರಿಹಾರ",
     askTitle: "AgroVision AI ಅನ್ನು ಕೇಳಿ", yourQuestion: "ನಿಮ್ಮ ಪ್ರಶ್ನೆ", askButton: "AgroVision ಅನ್ನು ಕೇಳಿ", pasteTitle: "ವರದಿಯನ್ನು ಧ್ವನಿಯಾಗಿ ಕೇಳಿ", speakButton: "ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿಸಿ",
   },
 };
