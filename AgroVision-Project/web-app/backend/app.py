@@ -5,15 +5,8 @@ Everything lives here: auth, the RAG knowledge base, and the AI/voice
 pipeline, combined into one Flask app.
 
 Endpoints:
-  POST /api/auth/signup         {"name", "contact", "password"} where contact
-                                 is an email or a phone number -> sends a
-                                 6-digit OTP by email or SMS and returns
-                                 {"message", "channel", "contact", "masked"}.
-                                 Set AUTH_DEV_MODE=1 to get {"dev_otp"} back
-                                 when no SMTP/SMS provider is configured.
-  POST /api/auth/signup/verify  {"contact", "otp"} -> creates the account
-                                 -> {"token": ..., "user": {...}}
-  POST /api/auth/signup/resend  {"contact"} -> re-sends the OTP
+  POST /api/auth/signup         {"name", "contact", "password",
+                                 "confirm_password"} -> {"token": ..., "user": {...}}
   POST /api/auth/signin         {"contact", "password"} -> {"token", "user"}
   POST /api/ask     Farmer question -> retrieves relevant chunks from the
                      ICAR/FAO knowledge base (backend/data/*.md) -> Gemini
@@ -37,9 +30,7 @@ backend/data/*.md into a local ChromaDB store at backend/chroma_db/.
 Run with run_backend.ps1, or manually: python app.py
 """
 
-import base64
 import hashlib
-import hmac
 import io
 import json
 import os
@@ -51,8 +42,6 @@ import urllib.parse
 from pathlib import Path
 
 import chromadb
-import requests
-from deep_translator import GoogleTranslator
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
@@ -61,8 +50,7 @@ from google.genai import types
 from gtts import gTTS
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import otp_delivery
-import student_service
+import contact_utils
 import agrovision_service
 
 load_dotenv()
@@ -72,14 +60,8 @@ CORS(app, expose_headers=["X-Kannada-Text"])
 
 BASE_DIR = Path(__file__).parent
 MAX_CHARS = 2000
-GEMINI_MODEL = "gemini-3.6-flash"
-
-# Local AgroVision models are served directly when present. The old
-# external vision endpoint remains a fallback for installations without
-# those weights.
-VISION_API_URL = os.environ.get("VISION_API_URL", "http://127.0.0.1:8000/predict")
-VISION_SUPPORTED_CROPS = ["tomato", "potato", "corn", "apple", "grape"]
-
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash")
 
 # ============================================================
 # Auth — SQLite-backed, hashed passwords, opaque session tokens
@@ -150,26 +132,7 @@ def init_db():
         )
         """
     )
-    pending_cols = _columns(conn, "pending_signups")
-    if pending_cols and "contact" not in pending_cols:
-        conn.execute("DROP TABLE pending_signups")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS pending_signups (
-            contact TEXT PRIMARY KEY,
-            channel TEXT NOT NULL,
-            name TEXT NOT NULL,
-            password_hash TEXT NOT NULL,
-            otp_hash TEXT NOT NULL,
-            otp_expires_at REAL NOT NULL,
-            attempts INTEGER NOT NULL DEFAULT 0,
-            last_sent_at REAL NOT NULL DEFAULT 0,
-            window_start REAL NOT NULL DEFAULT 0,
-            send_count INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
+    conn.execute("DROP TABLE IF EXISTS pending_signups")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS login_attempts (
@@ -196,44 +159,15 @@ def _user_public(row: sqlite3.Row) -> dict:
     return {"id": row["id"], "name": row["name"], "email": row["email"], "phone": row["phone"]}
 
 
-OTP_TTL_SECONDS = otp_delivery.OTP_TTL_MINUTES * 60
-OTP_MAX_ATTEMPTS = 5
-OTP_RESEND_COOLDOWN_SECONDS = 30
-OTP_MAX_SENDS_PER_HOUR = 5
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_SECONDS = 15 * 60
-OTP_RE = re.compile(r"^\d{6}$")
 DUMMY_PASSWORD_HASH = generate_password_hash("not-a-real-password")
-
-_auth_secret_cache: bytes | None = None
-
-
-def _auth_secret() -> bytes:
-    global _auth_secret_cache
-    if _auth_secret_cache is None:
-        env = os.environ.get("AUTH_SECRET", "").strip()
-        if env:
-            _auth_secret_cache = env.encode()
-        else:
-            path = BASE_DIR / ".auth_secret"
-            if not path.exists():
-                path.write_text(secrets.token_hex(32))
-                try:
-                    path.chmod(0o600)
-                except OSError:
-                    pass
-            _auth_secret_cache = path.read_text().strip().encode()
-    return _auth_secret_cache
-
-
-def _otp_hash(contact: str, otp: str) -> str:
-    return hmac.new(_auth_secret(), f"{contact}:{otp}".encode(), hashlib.sha256).hexdigest()
 
 
 def _contact(raw: str) -> tuple[str, str]:
     try:
-        return otp_delivery.normalize_contact(raw)
-    except otp_delivery.ContactError as exc:
+        return contact_utils.normalize_contact(raw)
+    except contact_utils.ContactError as exc:
         raise AuthError(str(exc)) from exc
 
 
@@ -242,168 +176,38 @@ def _find_user(conn: sqlite3.Connection, channel: str, contact: str):
     return conn.execute(f"SELECT * FROM users WHERE {column} = ?", (contact,)).fetchone()
 
 
-def _label(channel: str) -> str:
-    return "email" if channel == "email" else "phone number"
+def create_account(
+    name: str, contact_raw: str, password: str, confirm_password: str
+) -> dict:
+    if not isinstance(name, str) or not name.strip():
+        raise AuthError("Name is required.")
+    if not isinstance(contact_raw, str):
+        raise AuthError("Enter your email address or phone number.")
+    if not isinstance(password, str) or len(password) < 8:
+        raise AuthError("Password must be at least 8 characters.")
+    if not isinstance(confirm_password, str) or password != confirm_password:
+        raise AuthError("Passwords do not match.")
 
-
-def _throttle(pending) -> tuple[float, int]:
-    """Returns (window_start, send_count) after checking cooldown and the
-    hourly cap for a contact that already has a pending signup."""
-    now = time.time()
-    if not pending:
-        return now, 0
-    wait = OTP_RESEND_COOLDOWN_SECONDS - (now - pending["last_sent_at"])
-    if wait > 0:
-        raise AuthError(f"Please wait {int(wait) + 1} seconds before requesting another code.", 429)
-    window_start, count = pending["window_start"], pending["send_count"]
-    if now - window_start > 3600:
-        window_start, count = now, 0
-    if count >= OTP_MAX_SENDS_PER_HOUR:
-        raise AuthError("Too many codes requested. Try again in an hour.", 429)
-    return window_start, count
-
-
-def _deliver_or_raise(channel: str, contact: str, otp: str) -> dict:
-    try:
-        sent = otp_delivery.deliver(channel, contact, otp)
-    except otp_delivery.DeliveryNotConfigured as exc:
-        raise AuthError(
-            f"Sending codes by {_label(channel)} isn't set up on this server yet. Try the other option.", 503
-        ) from exc
-    except otp_delivery.DeliveryFailed as exc:
-        print(f"[OTP DELIVERY FAILED] {channel}: {type(exc).__name__}")
-        raise AuthError("We couldn't send the code right now. Please try again in a minute.", 502) from exc
-    extra = {} if sent else {"dev_otp": otp}
-    return extra
-
-
-def _otp_response(channel: str, contact: str, extra: dict, fresh: bool = True) -> dict:
-    masked = otp_delivery.mask_contact(channel, contact)
-    message = f"We sent a 6-digit code to {masked}." if fresh else f"We sent a new 6-digit code to {masked}."
-    return {"message": message, "channel": channel, "contact": contact, "masked": masked, **extra}
-
-
-def request_signup_otp(name: str, contact_raw: str, password: str) -> dict:
-    """Step 1 of signup: validates the details, generates a 6-digit OTP,
-    stores only its HMAC (never the code), and sends it by email or SMS
-    depending on what the person typed. The account is created only after
-    the code is verified."""
     name = (name or "").strip()
     channel, contact = _contact(contact_raw)
 
-    if not name:
-        raise AuthError("Name is required.")
-    if len(password or "") < 8:
-        raise AuthError("Password must be at least 8 characters.")
-
     conn = get_db()
     try:
         if _find_user(conn, channel, contact):
-            raise AuthError(f"An account with that {_label(channel)} already exists.", 409)
-
-        pending = conn.execute("SELECT * FROM pending_signups WHERE contact = ?", (contact,)).fetchone()
-        window_start, count = _throttle(pending)
-
-        otp = f"{secrets.randbelow(1_000_000):06d}"
-        now = time.time()
-        conn.execute(
-            """
-            INSERT INTO pending_signups
-                (contact, channel, name, password_hash, otp_hash, otp_expires_at,
-                 attempts, last_sent_at, window_start, send_count)
-            VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
-            ON CONFLICT(contact) DO UPDATE SET
-                channel=excluded.channel,
-                name=excluded.name,
-                password_hash=excluded.password_hash,
-                otp_hash=excluded.otp_hash,
-                otp_expires_at=excluded.otp_expires_at,
-                attempts=0,
-                last_sent_at=excluded.last_sent_at,
-                window_start=excluded.window_start,
-                send_count=excluded.send_count
-            """,
-            (contact, channel, name, generate_password_hash(password), _otp_hash(contact, otp),
-             now + OTP_TTL_SECONDS, now, window_start, count + 1),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-    extra = _deliver_or_raise(channel, contact, otp)
-    return _otp_response(channel, contact, extra)
-
-
-def resend_signup_otp(contact_raw: str) -> dict:
-    channel, contact = _contact(contact_raw)
-    conn = get_db()
-    try:
-        pending = conn.execute("SELECT * FROM pending_signups WHERE contact = ?", (contact,)).fetchone()
-        if not pending:
-            raise AuthError("No pending signup for that contact. Start again.", 404)
-        window_start, count = _throttle(pending)
-
-        otp = f"{secrets.randbelow(1_000_000):06d}"
-        now = time.time()
-        conn.execute(
-            "UPDATE pending_signups SET otp_hash = ?, otp_expires_at = ?, attempts = 0, "
-            "last_sent_at = ?, window_start = ?, send_count = ? WHERE contact = ?",
-            (_otp_hash(contact, otp), now + OTP_TTL_SECONDS, now, window_start, count + 1, contact),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-    extra = _deliver_or_raise(channel, contact, otp)
-    return _otp_response(channel, contact, extra, fresh=False)
-
-
-def verify_signup_otp(contact_raw: str, otp: str) -> dict:
-    """Step 2 of signup: checks the code, and only now creates the real
-    user row + session token."""
-    channel, contact = _contact(contact_raw)
-    otp = (otp or "").strip()
-    if not OTP_RE.match(otp):
-        raise AuthError("Enter the 6-digit code.")
-
-    conn = get_db()
-    try:
-        pending = conn.execute("SELECT * FROM pending_signups WHERE contact = ?", (contact,)).fetchone()
-        if not pending:
-            raise AuthError("No pending signup for that contact. Start again.", 404)
-
-        if time.time() > pending["otp_expires_at"]:
-            conn.execute("DELETE FROM pending_signups WHERE contact = ?", (contact,))
-            conn.commit()
-            raise AuthError("That code expired. Request a new one.", 410)
-
-        counted = conn.execute(
-            "UPDATE pending_signups SET attempts = attempts + 1 WHERE contact = ? AND attempts < ?",
-            (contact, OTP_MAX_ATTEMPTS),
-        )
-        conn.commit()
-        if counted.rowcount == 0:
-            conn.execute("DELETE FROM pending_signups WHERE contact = ?", (contact,))
-            conn.commit()
-            raise AuthError("Too many incorrect attempts. Start again.", 429)
-
-        if not hmac.compare_digest(_otp_hash(contact, otp), pending["otp_hash"]):
-            raise AuthError("Incorrect code.", 401)
-
-        if _find_user(conn, channel, contact):
-            conn.execute("DELETE FROM pending_signups WHERE contact = ?", (contact,))
-            conn.commit()
-            raise AuthError(f"An account with that {_label(channel)} already exists.", 409)
+            raise AuthError("An account with that contact already exists.", 409)
 
         column = "email" if channel == "email" else "phone"
-        cursor = conn.execute(
-            f"INSERT INTO users (name, {column}, password_hash) VALUES (?, ?, ?)",
-            (pending["name"], contact, pending["password_hash"]),
-        )
-        conn.execute("DELETE FROM pending_signups WHERE contact = ?", (contact,))
+        try:
+            cursor = conn.execute(
+                f"INSERT INTO users (name, {column}, password_hash) VALUES (?, ?, ?)",
+                (name, contact, generate_password_hash(password)),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise AuthError("An account with that contact already exists.", 409) from exc
         conn.commit()
-
-        user_row = conn.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        user_row = conn.execute(
+            "SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
         token = _issue_token(conn, user_row["id"])
         return {"token": token, "user": _user_public(user_row)}
     finally:
@@ -645,6 +449,29 @@ def get_gemini_client():
     return _gemini_client
 
 
+def generate_gemini_content(client, *, contents, config):
+    models = (GEMINI_MODEL, *GEMINI_FALLBACK_MODELS)
+    for index, model_name in enumerate(models):
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            unavailable = (
+                getattr(exc, "code", None) == 503
+                or getattr(exc, "status_code", None) == 503
+            )
+            if not unavailable or index == len(models) - 1:
+                raise
+            app.logger.warning(
+                "Gemini model %s returned 503; trying fallback %s",
+                model_name,
+                models[index + 1],
+            )
+
+
 AGRONOMIST_SYSTEM_PROMPT = """You are AgroVision AI, an agronomy assistant \
 for farmers in Karnataka, India. A farmer will ask you a short question \
 about crops, soil, pests, disease, or fertilizer, in plain everyday \
@@ -683,9 +510,8 @@ def _friendly_ai_error(exc: Exception) -> str:
     message = str(exc)
     if "429" in message or "RESOURCE_EXHAUSTED" in message or "quota" in message.lower():
         return (
-            "The diagnosis succeeded, but the AI explanation quota is temporarily "
-            "exhausted. The diagnosis and annotated image are still available. "
-            "Please try again after the quota resets or use a billed Gemini plan."
+            "The AI service quota is temporarily exhausted. Please try again after "
+            "the quota resets or use a billed Gemini plan."
         )
     return f"AgroVision AI is unavailable: {message}"
 
@@ -714,8 +540,8 @@ def generate_grounded_answer(question: str, use_rag: bool = True) -> dict:
     )
 
     try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
+        response = generate_gemini_content(
+            client,
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=AGRONOMIST_SYSTEM_PROMPT,
@@ -750,34 +576,17 @@ def _contact_field(data: dict) -> str:
 
 @app.post("/api/auth/signup")
 def auth_signup():
-    """Step 1: validate + send an OTP by email or SMS. Does NOT create the account yet."""
     data = request.get_json(silent=True) or {}
     try:
-        result = request_signup_otp(data.get("name", ""), _contact_field(data), data.get("password", ""))
-    except AuthError as exc:
-        return jsonify({"error": exc.message}), exc.status
-    return jsonify(result), 200
-
-
-@app.post("/api/auth/signup/verify")
-def auth_signup_verify():
-    """Step 2: check the OTP, then actually create the account."""
-    data = request.get_json(silent=True) or {}
-    try:
-        result = verify_signup_otp(_contact_field(data), data.get("otp", ""))
+        result = create_account(
+            data.get("name", ""),
+            _contact_field(data),
+            data.get("password", ""),
+            data.get("confirm_password", ""),
+        )
     except AuthError as exc:
         return jsonify({"error": exc.message}), exc.status
     return jsonify(result), 201
-
-
-@app.post("/api/auth/signup/resend")
-def auth_signup_resend():
-    data = request.get_json(silent=True) or {}
-    try:
-        result = resend_signup_otp(_contact_field(data))
-    except AuthError as exc:
-        return jsonify({"error": exc.message}), exc.status
-    return jsonify(result), 200
 
 
 @app.post("/api/auth/signin")
@@ -925,76 +734,42 @@ def _curated_diagnosis_advice(payload: dict) -> dict | None:
 
 @app.post("/api/diagnose")
 def diagnose():
-    """Run the available local classifier pipeline, with the old external
-    vision endpoint as a fallback, then explain successful diagnoses."""
+    """Run the crop classifier followed by its crop-specific disease model."""
     if "image" not in request.files:
         return jsonify({"error": "No image file provided."}), 400
 
     image_file = request.files["image"]
-    crop = (request.form.get("crop") or "").strip().lower()
-
     image_bytes = image_file.stream.read(agrovision_service.MAX_IMAGE_SIZE + 1)
     if not image_bytes:
         return jsonify({"error": "Uploaded image is empty."}), 400
     if len(image_bytes) > agrovision_service.MAX_IMAGE_SIZE:
         return jsonify({"error": "Photo is too large. Choose an image under 5 MB."}), 413
 
-    if student_service.available():
-        try:
-            result = student_service.predict(image_bytes, crop or None)
-        except Exception as exc:  # noqa: BLE001
-            return jsonify({"status": "service_unavailable", "error": f"On-device model failed: {exc}"}), 500
-        return _finish_diagnosis(result)
-
-    if agrovision_service.available():
-        try:
-            result = agrovision_service.predict(image_bytes, crop or None)
-        except Exception as exc:  # noqa: BLE001
-            app.logger.exception("Local AgroVision prediction failed")
-            return (
-                jsonify(
-                    {
-                        "status": "service_unavailable",
-                        "error": f"Local AgroVision models could not run: {exc}",
-                    }
-                ),
-                500,
-            )
-        return _finish_diagnosis(result)
-
-    payload = {"image": base64.b64encode(image_bytes).decode("ascii")}
-    if crop in VISION_SUPPORTED_CROPS:
-        payload["crop"] = crop
-
-    try:
-        vision_res = requests.post(VISION_API_URL, json=payload, timeout=30)
-        vision_res.raise_for_status()
-        result = vision_res.json()
-    except requests.exceptions.ConnectionError:
+    if not agrovision_service.available():
         return (
             jsonify(
                 {
                     "status": "service_unavailable",
                     "error": (
-                        "The vision model service isn't running. It lives in a "
-                        "separate repo (Agrovision-AI) and needs to be started "
-                        f"separately — this backend expects it at {VISION_API_URL}."
+                        "The local crop classifier and disease models are not "
+                        f"available under {agrovision_service.MODEL_DIR}."
                     ),
                 }
             ),
             503,
         )
-    except requests.exceptions.RequestException as exc:
-        return jsonify({"status": "service_unavailable", "error": str(exc)}), 502
-    except ValueError:
+    try:
+        result = agrovision_service.predict(image_bytes)
+    except Exception as exc:  # noqa: BLE001
+        app.logger.exception("Local AgroVision prediction failed")
         return (
             jsonify(
                 {
                     "status": "service_unavailable",
-                    "error": "Vision model service returned an unreadable response.",
+                    "error": f"Local crop or disease classification failed: {exc}",
                 }
             ),
-            502,
+            500,
         )
 
     return _finish_diagnosis(result)
@@ -1039,7 +814,8 @@ def speak():
     """Synthesize speech from text that is already in Kannada
     (skips translation — used right after /api/ask)."""
     data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+    value = data.get("text")
+    text = value.strip() if isinstance(value, str) else ""
 
     if not text:
         return jsonify({"error": "No text provided."}), 400
@@ -1061,7 +837,8 @@ def text_to_speech():
     """Translate English text to Kannada, then synthesize speech.
     Used by the 'paste a report' tab."""
     data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+    value = data.get("text")
+    text = value.strip() if isinstance(value, str) else ""
 
     if not text:
         return jsonify({"error": "No text provided."}), 400
@@ -1069,9 +846,24 @@ def text_to_speech():
         return jsonify({"error": f"Text is too long (max {MAX_CHARS} characters)."}), 400
 
     try:
-        kannada_text = GoogleTranslator(source="en", target="kn").translate(text)
+        client = get_gemini_client()
+        translated = generate_gemini_content(
+            client,
+            contents=(
+                "Translate the following English text into natural, clear Kannada. "
+                "Preserve its meaning and practical instructions. Return only the "
+                "Kannada translation, without quotes or commentary:\n\n"
+                f"{text}"
+            ),
+            config=types.GenerateContentConfig(temperature=0.2),
+        )
+        kannada_text = (translated.text or "").strip()
     except Exception as exc:  # noqa: BLE001
-        return jsonify({"error": f"Translation failed: {exc}"}), 502
+        app.logger.exception("Kannada translation failed")
+        return (
+            jsonify({"error": f"Kannada translation failed: {_friendly_ai_error(exc)}"}),
+            502,
+        )
 
     if not kannada_text:
         return jsonify({"error": "Translation returned no text."}), 502
@@ -1101,22 +893,8 @@ def health():
         {
             "status": "ok",
             "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
-            "otp_channels": otp_delivery.channels_available(),
-            "vision_backend": (
-                "student"
-                if student_service.available()
-                else "agrovision"
-                if agrovision_service.available()
-                else "http"
-            ),
-            "student_crops": student_service.supported_crops(),
-            "vision_crops": (
-                student_service.supported_crops()
-                if student_service.available()
-                else agrovision_service.supported_crops()
-                if agrovision_service.available()
-                else VISION_SUPPORTED_CROPS
-            ),
+            "diagnosis_pipeline": "crop_classifier_then_crop_disease_classifier",
+            "local_models_available": agrovision_service.available(),
             "rag_ready": rag_ready,
             "rag_chunk_count": doc_count,
         }

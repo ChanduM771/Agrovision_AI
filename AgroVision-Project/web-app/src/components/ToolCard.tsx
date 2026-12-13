@@ -14,7 +14,7 @@ export default function ToolCard() {
   const tabs: { id: Tab; label: string }[] = [
     { id: "diagnose", label: text.diagnosePhoto },
     { id: "ask", label: text.askAgroVision },
-    { id: "paste", label: text.pasteReport },
+    { id: "paste", label: text.audioFromText },
   ];
 
   return (

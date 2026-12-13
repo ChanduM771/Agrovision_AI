@@ -3,6 +3,7 @@ import { askAgroVision, speakKannadaText } from "../lib/api";
 import "./ToolCard.css";
 import { useLanguage } from "../lib/LanguageContext";
 import { useVoiceAgent } from "../lib/VoiceAgentContext";
+import AudioPlayer from "./AudioPlayer";
 
 const SAMPLE_QUESTIONS = [
   "My tomato leaves have brown spots, what should I do?",
@@ -76,7 +77,7 @@ export default function AskCard() {
     if (isPlaying) {
       audio.pause();
     } else {
-      audio.play();
+      void audio.play().catch(() => setIsPlaying(false));
     }
   }
 
@@ -96,6 +97,14 @@ export default function AskCard() {
           as an agronomist, then reads the answer aloud in Kannada.
         </p>
       </div>
+
+      {!audioUrl && (
+        <AudioPlayer
+          audioUrl={null}
+          downloadName="agrovision-answer-kannada.mp3"
+          disabledMessage="Ask a question to enable audio."
+        />
+      )}
 
       <label className="label" htmlFor="ask-input">
         {text.yourQuestion}
@@ -156,7 +165,7 @@ export default function AskCard() {
           )}
 
           <div
-            className={`bridge ${isPlaying ? "bridge--active" : ""}`}
+            className="bridge"
             aria-hidden="true"
           >
             <span className="bridge__en">English</span>
@@ -190,8 +199,8 @@ export default function AskCard() {
                 type="button"
                 className="player__toggle"
                 onClick={togglePlay}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                title={isPlaying ? "Pause Kannada audio" : "Play Kannada audio"}
+                aria-label={isPlaying ? text.pauseAudio : text.listenInKannada}
+                title={isPlaying ? text.pauseAudio : text.listenInKannada}
               >
                 {isPlaying ? (
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -203,6 +212,7 @@ export default function AskCard() {
                     <path d="M7 4v16l14-8L7 4z" />
                   </svg>
                 )}
+                <span>{isPlaying ? text.pauseAudio : text.listenInKannada}</span>
               </button>
 
               <div className="player__track">

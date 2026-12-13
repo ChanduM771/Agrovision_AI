@@ -5,26 +5,20 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { AuthUser, OtpRequestResponse } from "./authApi";
-import {
-  signIn as apiSignIn,
-  requestSignupOtp as apiRequestSignupOtp,
-  verifySignupOtp as apiVerifySignupOtp,
-  resendSignupOtp as apiResendSignupOtp,
-} from "./authApi";
+import type { AuthUser } from "./authApi";
+import { signIn as apiSignIn, signUp as apiSignUp } from "./authApi";
 
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
   loading: boolean;
   signIn: (contact: string, password: string) => Promise<void>;
-  requestSignupOtp: (
+  signUp: (
     name: string,
     contact: string,
     password: string,
-  ) => Promise<OtpRequestResponse>;
-  verifySignupOtp: (contact: string, otp: string) => Promise<void>;
-  resendSignupOtp: (contact: string) => Promise<OtpRequestResponse>;
+    confirmPassword: string,
+  ) => Promise<void>;
   signOut: () => void;
 }
 
@@ -69,29 +63,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  /** Step 1: send the OTP. Doesn't log the person in yet. */
-  async function requestSignupOtp(name: string, contact: string, password: string) {
+  async function signUp(
+    name: string,
+    contact: string,
+    password: string,
+    confirmPassword: string,
+  ) {
     setLoading(true);
     try {
-      return await apiRequestSignupOtp(name, contact, password);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  /** Step 2: verify the code, which actually creates the account and logs in. */
-  async function verifySignupOtp(contact: string, otp: string) {
-    setLoading(true);
-    try {
-      const res = await apiVerifySignupOtp(contact, otp);
+      const res = await apiSignUp(name, contact, password, confirmPassword);
       persist(res.user, res.token);
     } finally {
       setLoading(false);
     }
-  }
-
-  async function resendSignupOtp(contact: string) {
-    return apiResendSignupOtp(contact);
   }
 
   function signOut() {
@@ -107,9 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         loading,
         signIn,
-        requestSignupOtp,
-        verifySignupOtp,
-        resendSignupOtp,
+        signUp,
         signOut,
       }}
     >

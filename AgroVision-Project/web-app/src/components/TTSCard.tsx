@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { speakInKannada } from "../lib/api";
 import "./ToolCard.css";
 import { useLanguage } from "../lib/LanguageContext";
+import AudioPlayer from "./AudioPlayer";
 
 const SAMPLE_REPORTS = [
   "Early blight detected on the tomato leaves, moderate severity. Remove affected lower leaves and apply a copper-based fungicide every seven days. Avoid overhead watering in the evening.",
@@ -67,6 +68,8 @@ export default function TTSCard() {
     setText(sample);
     setStatus("idle");
     setKannadaText("");
+    setIsPlaying(false);
+    setProgress(0);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(null);
   }
@@ -82,6 +85,14 @@ export default function TTSCard() {
         </p>
       </div>
 
+      {!audioUrl && (
+        <AudioPlayer
+          audioUrl={null}
+          downloadName="agrovision-kannada.mp3"
+          disabledMessage="Create Kannada audio to enable playback."
+        />
+      )}
+
       <label className="label" htmlFor="report-input">
         Diagnosis report (English)
       </label>
@@ -92,6 +103,11 @@ export default function TTSCard() {
         onChange={(e) => {
           setText(e.target.value);
           setStatus("idle");
+          setKannadaText("");
+          setIsPlaying(false);
+          setProgress(0);
+          if (audioUrl) URL.revokeObjectURL(audioUrl);
+          setAudioUrl(null);
         }}
         rows={5}
         placeholder="Paste the model's diagnosis or RAG answer here…"
@@ -148,7 +164,8 @@ export default function TTSCard() {
               type="button"
               className="player__toggle"
               onClick={togglePlay}
-              aria-label={isPlaying ? "Pause" : "Play"}
+              aria-label={isPlaying ? uiText.pauseAudio : uiText.listenInKannada}
+              title={isPlaying ? uiText.pauseAudio : uiText.listenInKannada}
             >
               {isPlaying ? (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -160,6 +177,7 @@ export default function TTSCard() {
                   <path d="M7 4v16l14-8L7 4z" />
                 </svg>
               )}
+              <span>{isPlaying ? uiText.pauseAudio : uiText.listenInKannada}</span>
             </button>
 
             <div className="player__track">

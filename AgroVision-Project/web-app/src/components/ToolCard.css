@@ -372,19 +372,31 @@
 }
 .player__toggle {
   flex: none;
-  width: 42px;
+  min-width: 42px;
   height: 42px;
+  padding: 0 0.9rem;
   border-radius: 50%;
   border: none;
   background: var(--primary);
   color: var(--text-on-brand);
   display: grid;
   place-items: center;
+  grid-auto-flow: column;
+  gap: 0.55rem;
+  border-radius: 999px;
   box-shadow: var(--shadow-sm);
   transition: background 0.15s ease;
 }
 .player__toggle:hover {
   background: var(--primary-hover);
+}
+.player__toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+.player__hint {
+  color: var(--text-2);
+  font-size: 0.82rem;
 }
 .player__track {
   flex: 1;

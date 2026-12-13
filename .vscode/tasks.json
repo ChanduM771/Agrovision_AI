@@ -35,6 +35,6 @@
 			"command": "Set-Location .\\AgroVision-Project\\web-app; if (Test-Path node_modules) { npm run dev -- --host 0.0.0.0 } else { npm install; if ($?) { npm run dev -- --host 0.0.0.0 } }",
 			"isBackground": true,
 			"problemMatcher": []
-		}
+		},
 	]
 }

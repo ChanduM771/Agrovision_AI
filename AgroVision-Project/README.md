@@ -15,7 +15,7 @@ ICAR/FAO agronomy references, spoken back in Kannada.
 |---|---|
 | **Ask AgroVision** — Gemini-powered Q&A grounded in a ChromaDB RAG pipeline over ICAR tomato/chilli documents, answered in Kannada TTS | ✅ Working |
 | **Paste a report** — same voice pipeline applied to existing English text | ✅ Working |
-| **Sign up / sign in** — real accounts, hashed passwords, email OTP verification (console fallback in dev) | ✅ Working |
+| **Sign up / sign in** — real accounts, hashed passwords, and password confirmation at signup | ✅ Working |
 | **Diagnose photo** — detects the crop, routes to its local disease model, and returns a Kannada explanation | ✅ Uses the trained models in `Agrovision/AgroVision_Models/` |
 
 ## Tech stack
@@ -32,13 +32,13 @@ web-app/            React + TypeScript frontend, Flask backend — fully working
 vision-model/        Unmodified clone of Agrovision-AI, included for reference — early stage, dataset prep phase
 ```
 
-`/api/diagnose` runs the local four-crop classifier first and routes the
-image to the corresponding Apple, Corn, Potato, or Tomato EfficientNet
-disease model. The saved crop-classifier head expects the concatenated
-features from those four models. The older `VISION_API_URL` service is
-used only when the local model files are absent. On phones, the photo
-picker can open the camera; uploaded and captured images use the same
-pipeline.
+`/api/diagnose` always runs the local four-crop classifier first and
+routes the image to the corresponding Apple, Corn, Potato, or Tomato
+EfficientNet disease model. The saved crop-classifier head expects the
+concatenated features from those four models. The app has no manual crop
+selector or alternate model/service fallback; diagnosis reports an error
+if the local model files are missing. On phones, the photo picker can
+open the camera; uploaded and captured images use the same pipeline.
 
 The local model files are expected at
 `Agrovision/AgroVision_Models/models/` with their class mappings in

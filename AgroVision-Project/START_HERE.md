@@ -20,7 +20,7 @@ cd web-app/backend
 pip install -r requirements.txt
 copy .env.example .env      (macOS/Linux: cp .env.example .env)
 ```
-Edit `.env`: set `GEMINI_API_KEY`, and `AUTH_DEV_MODE=1` for local testing (shows the OTP on screen). Then:
+Edit `.env` and set `GEMINI_API_KEY`. Then:
 ```
 python app.py
 ```
@@ -31,7 +31,7 @@ cd model-training
 pip install -r requirements.txt
 python -m kd.run_all --data-root <data> --models-dir <models repo>/models --mapping-dir <models repo>/class_mappings
 ```
-Details in `model-training/README.md`. After training, export with `python -m kd.export_student` into `web-app/backend/student_model` and set `STUDENT_MODEL_DIR=student_model` in `.env`.
+Details in `model-training/README.md`. The exported student is for research and evaluation; the web app always uses the local crop classifier followed by its corresponding disease classifier.
 
 ## Needs from you
-Dataset, teacher models (your `models` repo), Gemini key, email/SMS provider keys, licence decision. See `PROJECT_STATUS.md`.
+Dataset, teacher models (your `models` repo), Gemini key, licence decision. See `PROJECT_STATUS.md`.

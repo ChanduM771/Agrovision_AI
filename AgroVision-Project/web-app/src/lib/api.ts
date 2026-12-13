@@ -47,33 +47,9 @@ export interface Lesion {
   confidence: number;
 }
 
-export const VISION_SUPPORTED_CROPS = [
-  "tomato",
-  "potato",
-  "corn",
-  "apple",
-] as const;
-
-export async function fetchVisionCrops(): Promise<string[]> {
-  try {
-    const res = await fetch("/api/health");
-    if (!res.ok) return [...VISION_SUPPORTED_CROPS];
-    const data = (await res.json()) as { vision_crops?: string[]; student_crops?: string[] };
-    const supported = data.vision_crops ?? data.student_crops;
-    if (supported?.length) return supported;
-  } catch {
-    return [...VISION_SUPPORTED_CROPS];
-  }
-  return [...VISION_SUPPORTED_CROPS];
-}
-
-export async function diagnosePhoto(
-  file: File,
-  crop?: string,
-): Promise<DiagnoseResponse> {
+export async function diagnosePhoto(file: File): Promise<DiagnoseResponse> {
   const form = new FormData();
   form.append("image", file);
-  if (crop) form.append("crop", crop);
 
   const res = await fetch("/api/diagnose", { method: "POST", body: form });
   const body = await res.json().catch(() => null);

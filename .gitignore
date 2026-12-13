@@ -1,15 +1,38 @@
-# Local Python environments
-/.venv/
-/.venv-*/
-/venv/
+# Local environments and dependencies
+**/.venv/
+**/.venv-*/
+**/venv/
+**/node_modules/
 
-# Local secrets and runtime state
+# Secrets and local runtime state
 **/.env
 **/.env.*
 !**/.env.example
+**/.auth_secret
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.sqlite
+**/*.sqlite3
+**/chroma_db/
+**/uploads/*
+!**/uploads/.gitkeep
+
+# Generated files and caches
 **/__pycache__/
 **/*.py[cod]
-**/chroma_db/
-**/node_modules/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.coverage
+**/htmlcov/
 **/dist/
-**/uploads/
+**/build/
+**/*.tsbuildinfo
+**/*.log
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

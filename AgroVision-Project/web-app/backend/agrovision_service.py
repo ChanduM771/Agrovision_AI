@@ -21,7 +21,6 @@ MODEL_DIR = (
 )
 MODELS_DIR = MODEL_DIR / "models"
 MAPPINGS_DIR = MODEL_DIR / "class_mappings"
-# Keras directory-based training orders class folders alphabetically.
 CROP_CLASS_ORDER = ("apple", "corn", "potato", "tomato")
 IMAGE_SIZE = (224, 224)
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -31,7 +30,7 @@ _models = None
 
 
 def available() -> bool:
-    """Return whether all weights and mappings for the local pipeline exist."""
+    """Return whether all local model files and class mappings exist."""
     required = [
         MODELS_DIR / f"{crop.title()}_EfficientNetB0.keras"
         for crop in CROP_CLASS_ORDER
@@ -42,6 +41,7 @@ def available() -> bool:
     )
     if not all(path.is_file() for path in required):
         return False
+
     crop_model_path = MODELS_DIR / "best_crop_classifier.keras"
     if crop_model_path.is_file():
         return True
@@ -51,10 +51,6 @@ def available() -> bool:
         and (crop_model_path / "metadata.json").is_file()
         and (crop_model_path / "model.weights.h5").is_file()
     )
-
-
-def supported_crops() -> list[str]:
-    return list(CROP_CLASS_ORDER) if available() else []
 
 
 def _load_model(keras, model_path: Path):
@@ -153,11 +149,11 @@ def _load_models():
             crop_model,
             keras,
         )
-        logger.info("Loaded local AgroVision crop and disease models from %s", MODEL_DIR)
+        logger.info("Loaded local AgroVision models from %s", MODEL_DIR)
         return _models
 
 
-def predict(image_bytes: bytes, selected_crop: str | None = None) -> dict:
+def predict(image_bytes: bytes) -> dict:
     """Identify the crop, then route the image to its disease classifier."""
     if len(image_bytes) > MAX_IMAGE_SIZE:
         return {
@@ -172,7 +168,10 @@ def predict(image_bytes: bytes, selected_crop: str | None = None) -> dict:
     except (UnidentifiedImageError, OSError, ValueError):
         return {
             "status": "unknown_disease",
-            "message": "That file could not be read as an image. Choose a JPG, PNG, or WebP photo.",
+            "message": (
+                "That file could not be read as an image. "
+                "Choose a JPG, PNG, or WebP photo."
+            ),
         }
 
     image = image.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
@@ -192,28 +191,6 @@ def predict(image_bytes: bytes, selected_crop: str | None = None) -> dict:
         keras.ops.convert_to_numpy(crop_model(crop_features, training=False))
     )[0]
     detected_crop = CROP_CLASS_ORDER[int(np.argmax(crop_scores))]
-
-    requested_crop = (selected_crop or "").strip().lower()
-    if requested_crop == "maize":
-        requested_crop = "corn"
-    if requested_crop and requested_crop not in CROP_CLASS_ORDER:
-        return {
-            "status": "unknown_crop",
-            "message": (
-                "The local AgroVision models support apple, corn, potato, and "
-                "tomato. Leave crop on auto-detect or choose a supported crop."
-            ),
-        }
-    if requested_crop and requested_crop != detected_crop:
-        return {
-            "status": "unknown_crop",
-            "crop": detected_crop,
-            "message": (
-                f"The crop classifier detected {detected_crop}, but "
-                f"{requested_crop} was selected. Choose {detected_crop} or "
-                "switch crop to auto-detect."
-            ),
-        }
 
     probabilities = np.asarray(
         keras.ops.convert_to_numpy(

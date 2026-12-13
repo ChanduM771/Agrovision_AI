@@ -41,9 +41,6 @@ const CAPABILITIES = [
   },
 ];
 
-const VISION_CROPS = ["Tomato", "Potato", "Corn", "Apple", "Grape"];
-const RAG_CROPS = ["Tomato", "Chilli"];
-
 export default function Home() {
   useReveal();
 
@@ -117,43 +114,6 @@ export default function Home() {
         </section>
 
         <HowItWorks />
-
-        <section id="coverage" className="section">
-          <div className="container cov">
-            <div className="reveal">
-              <span className="eyebrow">Coverage</span>
-              <h2 className="section-title">What it supports today</h2>
-              <p className="section-lead">
-                Photo diagnosis and question answering draw on different sources, so coverage differs between the two.
-              </p>
-            </div>
-
-            <div className="cov__cards">
-              <div className="cov__card reveal">
-                <h3>Photo diagnosis</h3>
-                <p>Vision model, five crops.</p>
-                <div className="cov__chips">
-                  {VISION_CROPS.map((c) => (
-                    <span key={c} className="chip">
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="cov__card reveal" style={{ transitionDelay: "80ms" }}>
-                <h3>Ask AgroVision</h3>
-                <p>ICAR crop references indexed for retrieval.</p>
-                <div className="cov__chips">
-                  {RAG_CROPS.map((c) => (
-                    <span key={c} className="chip">
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <section className="cta">
           <div className="container cta__inner reveal">

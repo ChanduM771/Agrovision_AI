@@ -44,7 +44,7 @@ Defaults: 3 seeds for baseline and main KD config (T=4, alpha=0.5), 1 seed for a
 python -m kd.export_student --student results/runs/<best_run>/student.keras --mapping-dir ../models/class_mappings --out ../web-app/backend/student_model
 ```
 
-Then start the backend with `STUDENT_MODEL_DIR=student_model` (and `pip install -r requirements-student.txt`). `/api/diagnose` serves the student locally when configured; otherwise it uses the crop classifier and disease models in `Agrovision/AgroVision_Models/`, then falls back to the old `VISION_API_URL` service if those model files are absent. `/api/health` reports which backend is active.
+The exported student is for research and evaluation. The web app always runs the local crop classifier followed by the corresponding disease classifier in `Agrovision/AgroVision_Models/`; it does not serve the student model or fall back to another inference service.
 
 ## Method notes
 
@@ -62,6 +62,6 @@ The code was smoke-tested end to end on synthetic noise images (teacher eval, ba
 ## Known gaps
 
 - RAG vs no-RAG evaluation is not included (needs your Gemini key and a question set).
-- The exported student model remains optional; the local crop and disease models are the default diagnosis path.
+- The exported student is not currently used by the web app's serving path.
 - No license file yet; pick one before making the repo public.
 - Verify every citation in `paper/main.tex` before submitting.
