@@ -13,7 +13,7 @@ ICAR/FAO agronomy references, spoken back in Kannada.
 
 | Feature | Status |
 |---|---|
-| **Ask AgroVision** — Gemini-powered Q&A grounded in a ChromaDB RAG pipeline over ICAR tomato/chilli documents, answered in Kannada TTS | ✅ Working |
+| **Ask AgroVision** — Gemini-powered Q&A grounded in a ChromaDB RAG pipeline over the crop references in `backend/data/`, answered in Kannada TTS | ✅ Working |
 | **Paste a report** — same voice pipeline applied to existing English text | ✅ Working |
 | **Sign up / sign in** — real accounts, hashed passwords, and password confirmation at signup | ✅ Working |
 | **Diagnose photo** — detects the crop, routes to its local disease model, and returns a Kannada explanation | ✅ Uses the trained models in `Agrovision/AgroVision_Models/` |

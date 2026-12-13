@@ -9,6 +9,12 @@ export interface AskResponse {
   sources: string[];
 }
 
+export type ImageQualityWarningCode =
+  | "low_resolution"
+  | "low_light"
+  | "overexposed"
+  | "possible_blur";
+
 /** Matches docs/05_API_Contract.md from the Agrovision-AI vision-model
  * repo, plus english/kannada/sources this backend appends on success. */
 export interface DiagnoseResponse {
@@ -33,6 +39,8 @@ export interface DiagnoseResponse {
   kannada?: string;
   sources?: string[];
   explanation_error?: string;
+  quality_warnings?: ImageQualityWarningCode[];
+  enhancement_applied?: boolean;
   bounding_box_overlay?: string | null;
   lesions?: Lesion[] | null;
   bounding_boxes?: Lesion[] | null;
@@ -47,9 +55,13 @@ export interface Lesion {
   confidence: number;
 }
 
-export async function diagnosePhoto(file: File): Promise<DiagnoseResponse> {
+export async function diagnosePhoto(
+  file: File,
+  enhance = false,
+): Promise<DiagnoseResponse> {
   const form = new FormData();
   form.append("image", file);
+  form.append("enhance", String(enhance));
 
   const res = await fetch("/api/diagnose", { method: "POST", body: form });
   const body = await res.json().catch(() => null);

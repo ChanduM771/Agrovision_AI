@@ -805,7 +805,11 @@
       "Maize_Northern_Leaf_Blight"
     ],
     "consult_expert_if": "Lesions reach the ear leaf before tasseling",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use. Fungicide use is not automatic; confirm the hybrid is susceptible, disease is visibly developing under sustained humidity, and the product is locally approved.",
+    "sources": [
+      "Crop Protection Network - Gray leaf spot of corn (https://cropprotectionnetwork.org/encyclopedia/gray-leaf-spot-of-corn)",
+      "University of Minnesota - Gray leaf spot on corn (https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn)"
+    ]
   },
   "Maize_Common_rust": {
     "display_name": "Maize Common Rust",
@@ -877,7 +881,10 @@
     "best_time_to_spray": "Early morning or late evening, in calm weather and not just before rain",
     "similar_to": [],
     "consult_expert_if": "Pustules cover the upper leaves before tasseling",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use. The cited TNAU guidance is regional; confirm current local registration before using any fungicide.",
+    "sources": [
+      "TNAU - Maize common rust (https://agritech.tnau.ac.in/crop_protection/maize_disease_new/maize_4.html)"
+    ]
   },
   "Maize_Northern_Leaf_Blight": {
     "display_name": "Maize Northern Leaf Blight",
@@ -951,7 +958,11 @@
       "Maize_Gray_leaf_spot"
     ],
     "consult_expert_if": "Lesions move above the ear leaf before silking",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use. The cited recommendations are regional; confirm current local registration before using any fungicide.",
+    "sources": [
+      "TNAU - Maize Northern Leaf Blight (https://agritech.tnau.ac.in/crop_protection/maize_disease_new/maize_2.html)",
+      "ICAR-IIMR - State recommendations (https://iimr.icar.gov.in/?p=1212)"
+    ]
   },
   "Maize_healthy": {
     "display_name": "Healthy Maize",
@@ -1004,7 +1015,55 @@
     "best_time_to_spray": "Not applicable",
     "similar_to": [],
     "consult_expert_if": "Any new lesions, pustules or wilting appear",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Use a soil test and locally applicable crop-management recommendations; pesticide use is not needed for a healthy crop.",
+    "sources": [
+      "TNAU - Irrigated maize (https://agritech.tnau.ac.in/agriculture/agri_maize_irrigated_maize.html)",
+      "ICAR-IIMR - State recommendations (https://iimr.icar.gov.in/?p=1212)"
+    ]
+  },
+  "Maize_Crop_management": {
+    "display_name": "Maize Crop Management",
+    "crop": "Maize",
+    "severity": "Informational",
+    "symptoms": [],
+    "treatment_steps": [
+      {
+        "step": 1,
+        "text": "For irrigated hybrid maize, the TNAU reference describes 20 kg/ha seed, 60 cm x 25 cm spacing and sowing about 4 cm deep; adapt these figures to the local hybrid and recommendation."
+      },
+      {
+        "step": 2,
+        "text": "The TNAU reference gives a 250:75:75 kg/ha N:P2O5:K2O schedule split between basal application and top dressing; use a soil test and local advice to determine actual nutrient needs."
+      },
+      {
+        "step": 3,
+        "text": "Avoid both water stress and waterlogging, and pay attention to irrigation around flowering and the locally relevant critical growth stages."
+      }
+    ],
+    "products": [],
+    "prevention": [
+      "Prepare a fine seedbed and incorporate well-decomposed farmyard manure or compost as locally recommended",
+      "Use crop rotation and scout the crop regularly",
+      "Use soil-test-guided fertilizer recommendations"
+    ],
+    "aliases": [
+      "Maize cultivation",
+      "Corn cultivation",
+      "Maize crop management"
+    ],
+    "organic_options": [
+      "Use locally available well-decomposed farmyard manure or compost as part of a soil-test-guided plan"
+    ],
+    "safety": [
+      "Do not use a herbicide or pesticide rate from a general reference without confirming the current local product label and registration"
+    ],
+    "best_time_to_spray": "Not applicable",
+    "similar_to": [],
+    "consult_expert_if": "Before choosing seed, fertilizer or weed-control schedules for a specific season, soil or intercrop",
+    "label_note": "TNAU cultivation recommendations are regional and may not apply to Karnataka or other locations without local verification.",
+    "sources": [
+      "TNAU - Irrigated maize (https://agritech.tnau.ac.in/agriculture/agri_maize_irrigated_maize.html)"
+    ]
   },
   "Potato_Early_blight": {
     "display_name": "Potato Early Blight",
@@ -1081,7 +1140,12 @@
       "Potato_Late_blight"
     ],
     "consult_expert_if": "Lesions spread to the upper canopy or continue after 2 sprays",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label and local agricultural guidance. The cited fungicide options are not universal prescriptions.",
+    "sources": [
+      "NIPHM - IPM package for potato (https://niphm.gov.in/IPMPackages/Potato.pdf)",
+      "North Dakota State University - Early blight in potato (https://www.ndsu.edu/agriculture/sites/default/files/2025-11/PP1892%20Early%20Blight%20in%20Potato.pdf)",
+      "TNAU - Potato disease, page 2 (https://agritech.tnau.ac.in/crop_protection/crop_prot_crop%20diseases_veg_potato_2.html)"
+    ]
   },
   "Potato_Late_blight": {
     "display_name": "Potato Late Blight",
@@ -1169,7 +1233,12 @@
       "Potato_Early_blight"
     ],
     "consult_expert_if": "Lesions spread within 2 to 3 days or tubers show brown rot",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label and local agricultural guidance. Late blight can spread quickly; the cited spray options are not universal prescriptions.",
+    "sources": [
+      "TNAU - Potato disease, page 1 (https://agritech.tnau.ac.in/crop_protection/crop_prot_crop%20diseases_veg_potato_1.html)",
+      "University of Minnesota - Late blight (https://extension.umn.edu/disease-management/late-blight)",
+      "NIPHM - IPM package for potato (https://niphm.gov.in/IPMPackages/Potato.pdf)"
+    ]
   },
   "Potato_healthy": {
     "display_name": "Healthy Potato",
@@ -1222,7 +1291,55 @@
     "best_time_to_spray": "Not applicable",
     "similar_to": [],
     "consult_expert_if": "Any new spots, wilting or tuber damage appear",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Use locally appropriate crop-management guidance; pesticide treatment is not needed for a healthy crop.",
+    "sources": [
+      "NIPHM - IPM package for potato (https://niphm.gov.in/IPMPackages/Potato.pdf)",
+      "TNAU - Potato cultivation (https://agritech.tnau.ac.in/horticulture/horti_vegetables_potato.html)"
+    ]
+  },
+  "Potato_Crop_management": {
+    "display_name": "Potato Crop Management",
+    "crop": "Potato",
+    "severity": "Informational",
+    "symptoms": [],
+    "treatment_steps": [
+      {
+        "step": 1,
+        "text": "Potato is a cool-season crop; select a locally suitable planting window and well-drained soil."
+      },
+      {
+        "step": 2,
+        "text": "Use healthy, sprouted seed tubers and locally recommended ridge spacing; the cited seed and spacing figures are regional reference values."
+      },
+      {
+        "step": 3,
+        "text": "Use a soil test to guide fertilizer, avoid waterlogging and earth up carefully without disturbing stolons."
+      }
+    ],
+    "products": [],
+    "prevention": [
+      "Use healthy seed and rotate with non-host crops",
+      "Maintain good drainage and cover developing tubers with soil",
+      "Inspect lower leaves and monitor local late-blight advisories"
+    ],
+    "aliases": [
+      "Potato cultivation",
+      "Potato crop management"
+    ],
+    "organic_options": [
+      "Use locally appropriate well-decomposed farmyard manure or compost as part of a soil-test-guided plan"
+    ],
+    "safety": [
+      "Do not use pesticide rates from a general reference without confirming current local approval and the product label"
+    ],
+    "best_time_to_spray": "Not applicable",
+    "similar_to": [],
+    "consult_expert_if": "Before choosing seed, fertilizer, planting or pest-management schedules for a specific location and season",
+    "label_note": "The cited TNAU schedules are regional; confirm local recommendations for the intended production area.",
+    "sources": [
+      "NIPHM - IPM package for potato (https://niphm.gov.in/IPMPackages/Potato.pdf)",
+      "TNAU - Potato cultivation (https://agritech.tnau.ac.in/horticulture/horti_vegetables_potato.html)"
+    ]
   },
   "Apple_scab": {
     "display_name": "Apple Scab",
@@ -1294,7 +1411,12 @@
       "Apple_Cedar_apple_rust"
     ],
     "consult_expert_if": "Fruit lesions appear or leaf drop starts early in the season",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label and local horticulture guidance. The SKUAST-Kashmir spray schedule is regional and is not a general recommendation.",
+    "sources": [
+      "Cornell - Apple scab fruit fact sheet (https://cals.cornell.edu/integrated-pest-management/outreach-education/fact-sheets/apple-scab-fruit-fact-sheet)",
+      "Government of India - Package of practices for apple (https://ppqs.gov.in/sites/default/files/pop-apple_final-_08.12.2022.pdf)",
+      "SKUAST-Kashmir - April 2026 advisory (https://skuastkashmir.ac.in/frmPDF.aspx?FN=April+2026+06-04-2026.pdf)"
+    ]
   },
   "Apple_Black_rot": {
     "display_name": "Apple Black Rot",
@@ -1356,7 +1478,11 @@
       "Apple_scab"
     ],
     "consult_expert_if": "Cankers appear on main limbs or fruit rot spreads",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label and local horticulture guidance. Fungicide does not cure established cankers.",
+    "sources": [
+      "Ohio State - Black rot of apple (https://ohioline.osu.edu/factsheet/plpath-fru-07)",
+      "University of Minnesota - Black rot of apple (https://extension.umn.edu/plant-diseases/black-rot-apple)"
+    ]
   },
   "Apple_Cedar_apple_rust": {
     "display_name": "Apple Cedar Rust",
@@ -1419,7 +1545,11 @@
       "Apple_scab"
     ],
     "consult_expert_if": "Spots appear on fruit or defoliation is heavy",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Verify dose, interval and pre-harvest wait on the product label and local horticulture guidance; host removal and fungicide timing depend on local conditions.",
+    "sources": [
+      "University of Illinois - Cedar apple rust (https://extension.illinois.edu/plant-problems/cedar-apple-rust)",
+      "Ohio State - Cedar apple rust (https://ohioline.osu.edu/factsheet/plpath-tree-10)"
+    ]
   },
   "Apple_Mosaic_virus": {
     "display_name": "Apple Mosaic Virus",
@@ -1476,7 +1606,11 @@
     "best_time_to_spray": "Not applicable",
     "similar_to": [],
     "consult_expert_if": "Mosaic symptoms appear on many trees, since no chemical cure exists",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "There is no chemical spray cure. The cited references differ on tree removal; seek local horticulture advice before removing a tree.",
+    "sources": [
+      "Utah State University - Apple mosaic virus (https://extension.usu.edu/planthealth/ipm/notes_ag/fruit-apple-mosaic-virus)",
+      "Government of India - Package of practices for apple (https://ppqs.gov.in/sites/default/files/pop-apple_final-_08.12.2022.pdf)"
+    ]
   },
   "Apple_Rust": {
     "display_name": "Apple Rust",
@@ -1591,6 +1725,53 @@
     "best_time_to_spray": "Not applicable",
     "similar_to": [],
     "consult_expert_if": "Any new spots, cankers or leaf drop appear",
-    "label_note": "Verify dose, interval and pre-harvest wait on the product label or local ICAR / state agricultural university guidelines before use"
+    "label_note": "Use local horticulture guidance for orchard design, nutrition and pest management.",
+    "sources": [
+      "Government of India - Package of practices for apple (https://ppqs.gov.in/sites/default/files/pop-apple_final-_08.12.2022.pdf)"
+    ]
+  },
+  "Apple_Crop_management": {
+    "display_name": "Apple Crop Management",
+    "crop": "Apple",
+    "severity": "Informational",
+    "symptoms": [],
+    "treatment_steps": [
+      {
+        "step": 1,
+        "text": "Apple site suitability depends on altitude, chilling, cultivar and rootstock; the cited Government of India reference describes high-altitude growing regions."
+      },
+      {
+        "step": 2,
+        "text": "Use well-drained soil, test soil before planting and choose spacing and training based on rootstock and local horticulture advice."
+      },
+      {
+        "step": 3,
+        "text": "Base nutrition on soil or leaf tests. The cited nutrient and foliar-spray figures are reference examples, not universal prescriptions."
+      }
+    ],
+    "products": [],
+    "prevention": [
+      "Prune for airflow and maintain orchard hygiene",
+      "Use clean planting and grafting material",
+      "Remove fallen leaves and mummified fruit as appropriate"
+    ],
+    "aliases": [
+      "Apple cultivation",
+      "Apple orchard management",
+      "Apple crop management"
+    ],
+    "organic_options": [
+      "Use locally appropriate compost or mulch as part of an orchard plan"
+    ],
+    "safety": [
+      "Do not use pesticide or foliar-spray rates from a regional reference without confirming the current local product label and registration"
+    ],
+    "best_time_to_spray": "Not applicable",
+    "similar_to": [],
+    "consult_expert_if": "Before selecting a site, cultivar, rootstock, spacing or nutrient schedule",
+    "label_note": "Apple cultivation figures vary by region; verify suitability with a local horticulture officer.",
+    "sources": [
+      "Government of India - Package of practices for apple (https://ppqs.gov.in/sites/default/files/pop-apple_final-_08.12.2022.pdf)"
+    ]
   }
 }

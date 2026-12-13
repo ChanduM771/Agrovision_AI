@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +24,9 @@ MAPPINGS_DIR = MODEL_DIR / "class_mappings"
 CROP_CLASS_ORDER = ("apple", "corn", "potato", "tomato")
 IMAGE_SIZE = (224, 224)
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+LOW_LIGHT_MEAN = 45
+OVEREXPOSED_MEAN = 220
+BLUR_LAPLACIAN_VARIANCE = 40
 
 _lock = threading.Lock()
 _models = None
@@ -153,7 +156,43 @@ def _load_models():
         return _models
 
 
-def predict(image_bytes: bytes) -> dict:
+def _prepare_image(
+    image: Image.Image, enhance: bool = False
+) -> tuple[np.ndarray, list[str]]:
+    source_width, source_height = image.size
+    resized = image.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
+    grayscale = np.asarray(resized.convert("L"), dtype=np.float32)
+    warnings: list[str] = []
+
+    if source_width < IMAGE_SIZE[0] or source_height < IMAGE_SIZE[1]:
+        warnings.append("low_resolution")
+
+    mean_luminance = float(np.mean(grayscale))
+    if mean_luminance < LOW_LIGHT_MEAN:
+        warnings.append("low_light")
+    elif mean_luminance > OVEREXPOSED_MEAN:
+        warnings.append("overexposed")
+
+    center = grayscale[1:-1, 1:-1]
+    laplacian = (
+        grayscale[:-2, 1:-1]
+        + grayscale[2:, 1:-1]
+        + grayscale[1:-1, :-2]
+        + grayscale[1:-1, 2:]
+        - 4 * center
+    )
+    if float(np.var(laplacian)) < BLUR_LAPLACIAN_VARIANCE:
+        warnings.append("possible_blur")
+
+    if enhance:
+        resized = ImageEnhance.Contrast(resized).enhance(1.1)
+        resized = ImageEnhance.Sharpness(resized).enhance(1.2)
+
+    batch = np.asarray(resized, dtype=np.float32)
+    return batch, warnings
+
+
+def predict(image_bytes: bytes, enhance: bool = False) -> dict:
     """Identify the crop, then route the image to its disease classifier."""
     if len(image_bytes) > MAX_IMAGE_SIZE:
         return {
@@ -174,8 +213,8 @@ def predict(image_bytes: bytes) -> dict:
             ),
         }
 
-    image = image.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
-    batch = np.expand_dims(np.asarray(image, dtype=np.float32), axis=0)
+    image_array, quality_warnings = _prepare_image(image, enhance=enhance)
+    batch = np.expand_dims(image_array, axis=0)
 
     disease_models, feature_models, class_names, crop_model, keras = _load_models()
     feature_vectors = [
@@ -213,4 +252,6 @@ def predict(image_bytes: bytes) -> dict:
         "disease_id": disease,
         "confidence": round(float(probabilities[class_index]), 4),
         "model": f"{detected_crop.title()}_EfficientNetB0.keras",
+        "quality_warnings": quality_warnings,
+        "enhancement_applied": enhance,
     }

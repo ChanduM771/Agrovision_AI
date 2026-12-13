@@ -7,6 +7,21 @@
 .authpage__header {
   padding: 1.25rem 0;
 }
+.authpage__header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.authpage__language {
+  min-height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
 .authpage__brand {
   display: flex;
   align-items: center;

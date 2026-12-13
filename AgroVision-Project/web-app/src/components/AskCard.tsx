@@ -5,12 +5,6 @@ import { useLanguage } from "../lib/LanguageContext";
 import { useVoiceAgent } from "../lib/VoiceAgentContext";
 import AudioPlayer from "./AudioPlayer";
 
-const SAMPLE_QUESTIONS = [
-  "My tomato leaves have brown spots, what should I do?",
-  "When should I apply urea to a chilli crop?",
-  "How do I stop whitefly on my crop?",
-];
-
 type Status = "idle" | "asking" | "speaking" | "ready" | "error";
 
 export default function AskCard() {
@@ -26,7 +20,7 @@ export default function AskCard() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastVoiceQuestion = useRef("");
   const { listening, transcript } = useVoiceAgent();
-  const { text } = useLanguage();
+  const { language, text } = useLanguage();
 
   useEffect(() => {
     return () => {
@@ -66,7 +60,9 @@ export default function AskCard() {
     } catch (err) {
       setStatus("error");
       setErrorMsg(
-        err instanceof Error ? err.message : "Couldn't reach AgroVision AI.",
+        language === "en" && err instanceof Error
+          ? err.message
+          : text.ask.networkError,
       );
     }
   }
@@ -90,11 +86,10 @@ export default function AskCard() {
   return (
     <div className="tool__body">
       <div className="tool__head">
-        <span className="eyebrow">Ask · powered by Gemini</span>
-        <h2 className="tool__title">{text.askTitle}</h2>
+        <span className="eyebrow">{text.ask.eyebrow}</span>
+        <h2 className="tool__title">{text.ask.title}</h2>
         <p className="tool__sub">
-          Type a question the way a farmer would ask it. AgroVision answers
-          as an agronomist, then reads the answer aloud in Kannada.
+          {text.ask.description}
         </p>
       </div>
 
@@ -102,12 +97,12 @@ export default function AskCard() {
         <AudioPlayer
           audioUrl={null}
           downloadName="agrovision-answer-kannada.mp3"
-          disabledMessage="Ask a question to enable audio."
+          disabledMessage={text.ask.audioDisabled}
         />
       )}
 
       <label className="label" htmlFor="ask-input">
-        {text.yourQuestion}
+        {text.ask.yourQuestion}
       </label>
       <textarea
         id="ask-input"
@@ -115,15 +110,15 @@ export default function AskCard() {
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         rows={3}
-        placeholder="e.g. My tomato leaves have brown spots, what should I do?"
+        placeholder={text.ask.placeholder}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleAsk();
         }}
       />
 
       <div className="tool__samples">
-        <span>Try asking:</span>
-        {SAMPLE_QUESTIONS.map((sample, i) => (
+        <span>{text.ask.sampleLabel}</span>
+        {text.ask.sampleQuestions.map((sample, i) => (
           <button
             key={i}
             type="button"
@@ -142,10 +137,10 @@ export default function AskCard() {
         disabled={busy || !question.trim()}
       >
         {status === "asking"
-          ? "Thinking…"
+          ? text.ask.thinking
           : status === "speaking"
-            ? "Synthesizing Kannada voice…"
-            : text.askButton}
+            ? text.ask.synthesizing
+            : text.ask.button}
       </button>
 
       {status === "error" && (
@@ -156,11 +151,15 @@ export default function AskCard() {
 
       {(status === "speaking" || status === "ready") && english && (
         <div className="result">
-          <p className="result__en">{english}</p>
+          {language === "kn" ? (
+            <p className="result__kn" lang="kn">{kannada || text.ask.synthesizing}</p>
+          ) : (
+            <p className="result__en" lang="en">{english}</p>
+          )}
 
           {sources.length > 0 && (
             <p className="tool__hint" style={{ marginTop: "-0.6rem" }}>
-              Grounded in: {sources.join(", ")}
+              {text.ask.groundedIn} {sources.join(", ")}
             </p>
           )}
 
@@ -168,7 +167,7 @@ export default function AskCard() {
             className="bridge"
             aria-hidden="true"
           >
-            <span className="bridge__en">English</span>
+            <span className="bridge__en">{text.ask.englishLanguage}</span>
             <div className="bridge__bars">
               {Array.from({ length: 14 }).map((_, i) => (
                 <span
@@ -179,7 +178,7 @@ export default function AskCard() {
               ))}
             </div>
             <span className="bridge__kn" lang="kn">
-              ಕನ್ನಡ
+              {text.ask.kannadaLanguage}
             </span>
           </div>
 
@@ -189,7 +188,7 @@ export default function AskCard() {
 
           {status === "speaking" && (
             <p className="tool__hint" style={{ marginTop: 0 }}>
-              Synthesizing voice…
+              {text.ask.voiceSynthesizing}
             </p>
           )}
 
@@ -199,8 +198,8 @@ export default function AskCard() {
                 type="button"
                 className="player__toggle"
                 onClick={togglePlay}
-                aria-label={isPlaying ? text.pauseAudio : text.listenInKannada}
-                title={isPlaying ? text.pauseAudio : text.listenInKannada}
+                aria-label={isPlaying ? text.audio.pause : text.audio.listen}
+                title={isPlaying ? text.audio.pause : text.audio.listen}
               >
                 {isPlaying ? (
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -212,7 +211,7 @@ export default function AskCard() {
                     <path d="M7 4v16l14-8L7 4z" />
                   </svg>
                 )}
-                <span>{isPlaying ? text.pauseAudio : text.listenInKannada}</span>
+                <span>{isPlaying ? text.audio.pause : text.audio.listen}</span>
               </button>
 
               <div className="player__track">
@@ -226,7 +225,7 @@ export default function AskCard() {
                 className="player__download"
                 href={audioUrl}
                 download="agrovision-answer-kannada.mp3"
-                aria-label="Download Kannada audio"
+                aria-label={text.ask.downloadAudio}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 17l-4.7-4.7 1.4-1.4 3.3 3.3V3h0zM5 19h14v2H5v-2z" />

@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { useLanguage } from "../lib/LanguageContext";
 import Logo from "./Logo";
+import LanguageSelector from "./LanguageSelector";
 import "./Header.css";
 
 export default function Header() {
   const { user, signOut } = useAuth();
-  const { language, setLanguage, text } = useLanguage();
+  const { language, text } = useLanguage();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -31,48 +32,40 @@ export default function Header() {
   return (
     <header className={`header ${scrolled ? "header--scrolled" : ""}`}>
       <div className="container header__row">
-        <Link to="/" className="header__brand" onClick={close} aria-label="AgroVision AI home">
+        <Link to="/" className="header__brand" onClick={close} aria-label={text.navigation.ariaLabel}>
           <Logo size={34} />
           <span className="header__wordmark">
             <span className="header__name">AgroVision AI</span>
-            <span className="header__kn" lang="kn">
-              ಕೃಷಿ ಜ್ಞಾನ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ
+            <span className="header__kn" lang={language === "kn" ? "kn" : "en"}>
+              {text.brandTagline}
             </span>
           </span>
         </Link>
 
-        <nav className="header__nav" aria-label="Primary">
-          <a href="/#product">Product</a>
-          <a href="/#how">{text.howItWorks}</a>
-          <a href="/#coverage">Coverage</a>
-          <a href="/#about">{text.about}</a>
+        <nav className="header__nav" aria-label={text.navigation.ariaLabel}>
+          <a href="/#product">{text.navigation.product}</a>
+          <a href="/#how">{text.navigation.howItWorks}</a>
+          <a href="/#coverage">{text.navigation.coverage}</a>
+          <a href="/#about">{text.navigation.about}</a>
         </nav>
 
         <div className="header__actions">
-          <select
-            className="header__language"
-            value={language}
-            onChange={(event) => setLanguage(event.target.value as "en" | "kn")}
-            aria-label="Preferred language"
-          >
-            <option value="en">English</option>
-            <option value="kn">ಕನ್ನಡ</option>
-          </select>
+          <LanguageSelector className="header__language" />
 
           {user ? (
             <>
               <span className="header__username">{user.name.split(" ")[0]}</span>
               <button type="button" className="btn btn--secondary btn--sm header__signout" onClick={signOut}>
-                {text.signOut}
+                {text.navigation.signOut}
               </button>
             </>
           ) : (
             <>
               <Link to="/signin" className="btn btn--ghost btn--sm header__signin">
-                {text.signIn}
+                {text.navigation.signIn}
               </Link>
               <Link to="/signup" className="btn btn--primary btn--sm header__signup">
-                {text.signUp}
+                {text.navigation.signUp}
               </Link>
             </>
           )}
@@ -80,7 +73,7 @@ export default function Header() {
           <button
             type="button"
             className="header__menu"
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? text.navigation.closeMenu : text.navigation.openMenu}
             aria-expanded={open}
             aria-controls="mobile-nav"
             onClick={() => setOpen((v) => !v)}
@@ -93,11 +86,11 @@ export default function Header() {
       </div>
 
       <div id="mobile-nav" className={`header__drawer ${open ? "header__drawer--open" : ""}`}>
-        <nav className="container header__drawer-nav" aria-label="Mobile">
-          <a href="/#product" onClick={close}>Product</a>
-          <a href="/#how" onClick={close}>{text.howItWorks}</a>
-          <a href="/#coverage" onClick={close}>Coverage</a>
-          <a href="/#about" onClick={close}>{text.about}</a>
+        <nav className="container header__drawer-nav" aria-label={text.navigation.mobileAriaLabel}>
+          <a href="/#product" onClick={close}>{text.navigation.product}</a>
+          <a href="/#how" onClick={close}>{text.navigation.howItWorks}</a>
+          <a href="/#coverage" onClick={close}>{text.navigation.coverage}</a>
+          <a href="/#about" onClick={close}>{text.navigation.about}</a>
           {user ? (
             <button
               type="button"
@@ -107,15 +100,15 @@ export default function Header() {
                 signOut();
               }}
             >
-              {text.signOut}
+              {text.navigation.signOut}
             </button>
           ) : (
             <>
               <Link to="/signin" onClick={close}>
-                {text.signIn}
+                {text.navigation.signIn}
               </Link>
               <Link to="/signup" onClick={close} className="header__drawer-cta">
-                {text.signUp}
+                {text.navigation.signUp}
               </Link>
             </>
           )}

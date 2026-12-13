@@ -7,7 +7,6 @@ import AudioPlayer from "./AudioPlayer";
 const SAMPLE_REPORTS = [
   "Early blight detected on the tomato leaves, moderate severity. Remove affected lower leaves and apply a copper-based fungicide every seven days. Avoid overhead watering in the evening.",
   "The soil sample shows nitrogen deficiency typical of red sandy loam. Apply urea in two split doses and add compost before the next sowing to improve retention.",
-  "Leaf curl virus suspected in the chilli crop, spread by whitefly. Isolate infected plants, use yellow sticky traps, and avoid working in the field when leaves are wet.",
 ];
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -21,7 +20,7 @@ export default function TTSCard() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const { text: uiText } = useLanguage();
+  const { language, text: uiText } = useLanguage();
 
   useEffect(() => {
     return () => {
@@ -47,9 +46,9 @@ export default function TTSCard() {
     } catch (err) {
       setStatus("error");
       setErrorMsg(
-        err instanceof Error
+        language === "en" && err instanceof Error
           ? err.message
-          : "Couldn't reach the voice service.",
+          : uiText.tts.networkError,
       );
     }
   }
@@ -77,11 +76,10 @@ export default function TTSCard() {
   return (
     <div className="tool__body">
       <div className="tool__head">
-        <span className="eyebrow">Paste → Voice</span>
-        <h2 className="tool__title">{uiText.pasteTitle}</h2>
+        <span className="eyebrow">{uiText.tts.eyebrow}</span>
+        <h2 className="tool__title">{uiText.tts.title}</h2>
         <p className="tool__sub">
-          Already have a diagnosis or agronomy note in English? Paste it in
-          and AgroVision translates and speaks it in Kannada.
+          {uiText.tts.description}
         </p>
       </div>
 
@@ -89,12 +87,12 @@ export default function TTSCard() {
         <AudioPlayer
           audioUrl={null}
           downloadName="agrovision-kannada.mp3"
-          disabledMessage="Create Kannada audio to enable playback."
+          disabledMessage={uiText.tts.audioDisabled}
         />
       )}
 
       <label className="label" htmlFor="report-input">
-        Diagnosis report (English)
+        {uiText.tts.reportLabel}
       </label>
       <textarea
         id="report-input"
@@ -110,11 +108,11 @@ export default function TTSCard() {
           setAudioUrl(null);
         }}
         rows={5}
-        placeholder="Paste the model's diagnosis or RAG answer here…"
+        placeholder={uiText.tts.placeholder}
       />
 
       <div className="tool__samples">
-        <span>Try a sample:</span>
+        <span>{uiText.tts.sampleLabel}</span>
         {SAMPLE_REPORTS.map((sample, i) => (
           <button
             key={i}
@@ -122,7 +120,7 @@ export default function TTSCard() {
             className="chipbtn"
             onClick={() => loadSample(sample)}
           >
-            Report {i + 1}
+            {uiText.tts.sampleButton} {i + 1}
           </button>
         ))}
       </div>
@@ -133,26 +131,25 @@ export default function TTSCard() {
         onClick={handleSpeak}
         disabled={status === "loading" || !text.trim()}
       >
-        {status === "loading" ? "Translating & synthesizing…" : uiText.speakButton}
+        {status === "loading" ? uiText.tts.loading : uiText.tts.speakButton}
       </button>
 
       {status === "error" && (
         <p className="alert alert--error tool__alert" role="alert">
-          {errorMsg} — start the backend with{" "}
-          <code>run_backend.ps1</code> and try again.
+          {errorMsg} {language === "en" && <>— {uiText.tts.startBackend}</>}
         </p>
       )}
 
       {status === "ready" && (
         <div className="result">
           <div className={`bridge ${isPlaying ? "bridge--active" : ""}`} aria-hidden="true">
-            <span className="bridge__en">English</span>
+            <span className="bridge__en">{uiText.tts.englishLabel}</span>
             <div className="bridge__bars">
               {Array.from({ length: 14 }).map((_, i) => (
                 <span key={i} className="bridge__bar" style={{ ["--i" as string]: i }} />
               ))}
             </div>
-            <span className="bridge__kn" lang="kn">ಕನ್ನಡ</span>
+            <span className="bridge__kn" lang={language === "kn" ? "kn" : "en"}>{uiText.tts.kannadaLabel}</span>
           </div>
 
           <p className="result__kn" lang="kn">
@@ -164,8 +161,8 @@ export default function TTSCard() {
               type="button"
               className="player__toggle"
               onClick={togglePlay}
-              aria-label={isPlaying ? uiText.pauseAudio : uiText.listenInKannada}
-              title={isPlaying ? uiText.pauseAudio : uiText.listenInKannada}
+              aria-label={isPlaying ? uiText.audio.pause : uiText.audio.listen}
+              title={isPlaying ? uiText.audio.pause : uiText.audio.listen}
             >
               {isPlaying ? (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -177,7 +174,7 @@ export default function TTSCard() {
                   <path d="M7 4v16l14-8L7 4z" />
                 </svg>
               )}
-              <span>{isPlaying ? uiText.pauseAudio : uiText.listenInKannada}</span>
+              <span>{isPlaying ? uiText.audio.pause : uiText.audio.listen}</span>
             </button>
 
             <div className="player__track">
@@ -188,7 +185,7 @@ export default function TTSCard() {
               className="player__download"
               href={audioUrl ?? undefined}
               download="agrovision-kannada.mp3"
-              aria-label="Download Kannada audio"
+              aria-label={uiText.audio.download}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 17l-4.7-4.7 1.4-1.4 3.3 3.3V3h0zM5 19h14v2H5v-2z" />

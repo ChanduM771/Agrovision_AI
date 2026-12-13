@@ -53,6 +53,12 @@ Markdown references. Photo diagnosis uses the model's exact disease class
 to select its curated remedy, avoiding an approximate vector match when
 the classifier already provides a specific label.
 
+Photo diagnosis applies a non-blocking image-quality check for low resolution,
+poor lighting, and likely blur. These warnings are heuristic, not a guarantee
+that a photo is usable. An optional experimental contrast/sharpness adjustment
+is available but stays off by default because it has not been validated against
+the held-out field images; it may improve or reduce a prediction.
+
 ## Adding more knowledge base documents
 
 Drop more `.md` files into `backend/data/`; the backend automatically

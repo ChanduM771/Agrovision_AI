@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import Logo from "../components/Logo";
 import AuthAside from "../components/AuthAside";
+import LanguageSelector from "../components/LanguageSelector";
+import { useLanguage } from "../lib/LanguageContext";
 import "./Auth.css";
 
 export default function SignIn() {
@@ -11,6 +13,7 @@ export default function SignIn() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { signIn } = useAuth();
+  const { language, text } = useLanguage();
   const navigate = useNavigate();
 
   async function handleSubmit(e: FormEvent) {
@@ -21,7 +24,7 @@ export default function SignIn() {
       await signIn(contact.trim(), password);
       navigate("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't sign in.");
+      setError(language === "en" && err instanceof Error ? err.message : text.auth.signInError);
     } finally {
       setSubmitting(false);
     }
@@ -30,11 +33,12 @@ export default function SignIn() {
   return (
     <div className="authpage">
       <header className="authpage__header">
-        <div className="container">
+        <div className="container authpage__header-inner">
           <Link to="/" className="authpage__brand">
             <Logo size={30} />
             <span className="authpage__brand-name">AgroVision AI</span>
           </Link>
+          <LanguageSelector className="authpage__language" />
         </div>
       </header>
 
@@ -42,10 +46,10 @@ export default function SignIn() {
         <AuthAside />
         <div className="authpage__formcol">
         <form className="authcard" onSubmit={handleSubmit} noValidate>
-          <span className="authcard__eyebrow">Welcome back</span>
-          <h1 className="authcard__title">Sign in</h1>
+          <span className="authcard__eyebrow">{text.auth.welcomeBack}</span>
+          <h1 className="authcard__title">{text.auth.signInTitle}</h1>
           <p className="authcard__sub">
-            Sign in to save your diagnosis history and voice reports.
+            {text.auth.signInDescription}
           </p>
 
           {error && (
@@ -56,7 +60,7 @@ export default function SignIn() {
 
           <div className="authcard__field">
             <label className="authcard__label" htmlFor="signin-contact">
-              Email or phone number
+              {text.auth.contactLabel}
             </label>
             <input
               id="signin-contact"
@@ -67,13 +71,13 @@ export default function SignIn() {
               required
               value={contact}
               onChange={(e) => setContact(e.target.value)}
-              placeholder="you@example.com or +91 98765 43210"
+              placeholder={text.auth.emailOrPhonePlaceholder}
             />
           </div>
 
           <div className="authcard__field">
             <label className="authcard__label" htmlFor="signin-password">
-              Password
+              {text.auth.password}
             </label>
             <input
               id="signin-password"
@@ -88,14 +92,14 @@ export default function SignIn() {
           </div>
 
           <button type="submit" className="authcard__cta" disabled={submitting}>
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? text.auth.signInLoading : text.auth.signInTitle}
           </button>
 
           <p className="authcard__switch">
-            New to AgroVision? <Link to="/signup">Create an account</Link>
+            {text.auth.newToAgroVision} <Link to="/signup">{text.auth.createAccountLink}</Link>
           </p>
           <Link to="/" className="authcard__back">
-            ← Back to home
+            {text.auth.backHome}
           </Link>
         </form>
       </div>

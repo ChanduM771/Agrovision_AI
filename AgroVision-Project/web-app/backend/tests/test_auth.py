@@ -354,14 +354,14 @@ class RagIndex(unittest.TestCase):
                 self.assertNotEqual(collection.metadata["source_manifest"], initial_manifest)
                 self.assertIn("Updated", collection.records["tomato-0"][0])
 
-                chilli = data_dir / "chilli.md"
-                chilli.write_text("## Overview\n" + "Chilli guidance. " * 3, encoding="utf-8")
+                apple = data_dir / "apple.md"
+                apple.write_text("## Overview\n" + "Apple guidance. " * 3, encoding="utf-8")
                 self.assertEqual(backend.ingest_documents(collection), 2)
-                self.assertIn("chilli-0", collection.records)
+                self.assertIn("apple-0", collection.records)
 
                 tomato.unlink()
                 self.assertEqual(backend.ingest_documents(collection), 1)
-                self.assertEqual(list(collection.records), ["chilli-0"])
+                self.assertEqual(list(collection.records), ["apple-0"])
 
     def test_curated_remedies_are_indexed_with_crop_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -393,6 +393,7 @@ class RagIndex(unittest.TestCase):
                             "best_time_to_spray": "Early morning",
                             "consult_expert_if": "Disease continues",
                             "label_note": "Follow label directions.",
+                            "sources": ["TNAU - Maize (https://example.test/maize)"],
                         }
                     }
                 ),
@@ -413,6 +414,7 @@ class RagIndex(unittest.TestCase):
             self.assertIn("Wear protective clothing", document)
             self.assertIn("Early morning", document)
             self.assertIn("Corn Rust", document)
+            self.assertIn("TNAU - Maize (https://example.test/maize)", document)
             self.assertEqual(metadata["crop"], "corn")
             self.assertEqual(metadata["kind"], "disease_advice")
 
@@ -444,6 +446,24 @@ class DiagnosisAdvice(unittest.TestCase):
                     self.assertIn("Recommended actions:", result["english"])
                     self.assertTrue(result["sources"])
 
+    def test_crop_management_records_include_source_citations(self):
+        advice = json.loads(backend.DISEASE_ADVICE_PATH.read_text(encoding="utf-8"))
+
+        expected_sources = (
+            ("Maize_Crop_management", "TNAU - Irrigated maize", "corn"),
+            (
+                "Apple_Crop_management",
+                "Government of India - Package of practices for apple",
+                "apple",
+            ),
+            ("Potato_Crop_management", "NIPHM - IPM package for potato", "potato"),
+        )
+        for key, source_name, expected_crop in expected_sources:
+            with self.subTest(crop=key):
+                document, crop = backend._advice_document(key, advice[key])
+                self.assertIn(source_name, document)
+                self.assertEqual(crop, expected_crop)
+
     def test_curated_remedy_is_used_without_gemini(self):
         with (
             mock.patch.object(backend.agrovision_service, "available", return_value=True),
@@ -466,7 +486,7 @@ class DiagnosisAdvice(unittest.TestCase):
         body = response.get_json()
         self.assertEqual(response.status_code, 200)
         self.assertIn("Remove fallen leaves and fruit", body["english"])
-        self.assertEqual(body["sources"], ["disease_advice.json"])
+        self.assertIn("Cornell - Apple scab", body["sources"][0])
         self.assertIn("Mancozeb 75% WP", body["english"])
         self.assertIn("2.5 g per litre", body["english"])
         generate_answer.assert_not_called()

@@ -3,6 +3,7 @@ import {
   diagnosePhoto,
   speakInKannada,
   type DiagnoseResponse,
+  type ImageQualityWarningCode,
 } from "../lib/api";
 import "./ToolCard.css";
 import { useLanguage } from "../lib/LanguageContext";
@@ -25,8 +26,14 @@ export default function DiagnoseCard() {
   const [errorMsg, setErrorMsg] = useState("");
   const [audioError, setAudioError] = useState("");
   const [dragging, setDragging] = useState(false);
-  const { text } = useLanguage();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [enhanceImage, setEnhanceImage] = useState(false);
+  const { language, text } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -34,6 +41,27 @@ export default function DiagnoseCard() {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
     };
   }, [previewUrl, audioUrl]);
+
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current || !cameraStreamRef.current) return;
+
+    videoRef.current.srcObject = cameraStreamRef.current;
+    void videoRef.current.play().catch((err: unknown) => {
+      setCameraError(
+        err instanceof Error
+          ? `${text.diagnose.cameraAccessFailed} ${language === "en" ? err.message : ""}`.trim()
+          : text.diagnose.cameraAccessFailed,
+      );
+    });
+  }, [cameraOpen, language, text.diagnose.cameraAccessFailed]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   function acceptFile(f: File | undefined | null) {
     if (!f || !f.type.startsWith("image/")) return;
@@ -50,6 +78,76 @@ export default function DiagnoseCard() {
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     acceptFile(e.target.files?.[0]);
+    e.target.value = "";
+  }
+
+  async function openCamera() {
+    setCameraError("");
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(text.diagnose.cameraUnavailable);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" } },
+      });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      cameraStreamRef.current = stream;
+      setCameraOpen(true);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setCameraError(
+        err instanceof Error
+          ? `${text.diagnose.cameraAccessFailed} ${language === "en" ? err.message : ""}`.trim()
+          : text.diagnose.cameraAccessFailed,
+      );
+    }
+  }
+
+  function closeCamera() {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraOpen(false);
+  }
+
+  function takePhoto() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      setCameraError(text.diagnose.photoCaptureFailed);
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setCameraError(text.diagnose.photoCaptureFailed);
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          setCameraError(text.diagnose.photoCaptureFailed);
+          return;
+        }
+
+        const photo = new File([blob], `agrovision-capture-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        closeCamera();
+        acceptFile(photo);
+      },
+      "image/jpeg",
+      0.92,
+    );
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
@@ -83,13 +181,14 @@ export default function DiagnoseCard() {
     setAudioUrl(null);
 
     try {
-      const res = await diagnosePhoto(file);
+      const res = await diagnosePhoto(file, enhanceImage);
 
       if (res.status === "service_unavailable") {
         setStatus("error");
         setErrorMsg(
-          res.error ||
-            "The vision model service isn't running yet — it's a separate repo that needs to be started on its own.",
+          language === "en"
+            ? res.error || text.diagnose.serviceUnavailable
+            : text.diagnose.serviceUnavailable,
         );
         return;
       }
@@ -109,9 +208,9 @@ export default function DiagnoseCard() {
           setAudioUrl(voice.audioUrl);
         } catch (err) {
           setAudioError(
-            err instanceof Error
+            language === "en" && err instanceof Error
               ? err.message
-              : "Kannada translation and audio could not be generated.",
+              : text.diagnose.audioUnavailable,
           );
         }
       }
@@ -119,27 +218,50 @@ export default function DiagnoseCard() {
     } catch (err) {
       setStatus("error");
       setErrorMsg(
-        err instanceof Error ? err.message : "Couldn't reach AgroVision AI.",
+        language === "en" && err instanceof Error
+          ? err.message
+          : text.diagnose.networkError,
       );
     }
   }
 
   const busy = status === "diagnosing" || status === "speaking";
   const confidencePct = typeof result?.confidence === "number" ? Math.round(result.confidence * 100) : null;
+  const qualityWarningMessages: Record<ImageQualityWarningCode, string> = {
+    low_resolution: text.diagnose.lowResolutionWarning,
+    low_light: text.diagnose.lowLightWarning,
+    overexposed: text.diagnose.overexposedWarning,
+    possible_blur: text.diagnose.blurWarning,
+  };
+  const infoMessage =
+    result?.status === "unknown_crop"
+      ? text.diagnose.unknownCrop
+      : result?.status === "unknown_disease"
+        ? text.diagnose.unknownDisease
+        : result?.status === "low_confidence_recapture_needed"
+          ? text.diagnose.lowConfidence
+          : result?.message || text.diagnose.uncertain;
+  const remedyText =
+    language === "kn"
+      ? kannadaRemedy ||
+        (status === "speaking"
+          ? text.diagnose.translatingRemedy
+          : text.diagnose.translationUnavailable)
+      : result?.english || text.diagnose.noRemedy;
 
   return (
     <div className="tool__body">
       <div className="tool__head">
-        <span className="eyebrow">Photo, diagnosis, voice</span>
-        <h2 className="tool__title">{text.diagnoseTitle}</h2>
+        <span className="eyebrow">{text.diagnose.eyebrow}</span>
+        <h2 className="tool__title">{text.diagnose.title}</h2>
         <p className="tool__sub">
-          Identify the disease with the AgroVision vision model, then hear the explanation in Kannada.
+          {text.diagnose.description}
         </p>
       </div>
 
       <div className="tool__field">
         <span className="label" id="photo-label">
-          Leaf photo
+          {text.diagnose.leafPhoto}
         </span>
         <input
           id="photo-input"
@@ -152,16 +274,40 @@ export default function DiagnoseCard() {
         />
         {previewUrl ? (
           <div className="preview">
-            <img src={previewUrl} alt="Selected leaf" className="preview__img" />
+            <img src={previewUrl} alt={text.diagnose.selectedLeafAlt} className="preview__img" />
             <div className="preview__bar">
               <span className="preview__name" title={file?.name}>
                 {file?.name}
               </span>
               <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileInputRef.current?.click()}>
-                {text.changePhoto}
+                {text.diagnose.changePhoto}
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={clearPhoto}>
-                Remove
+                {text.diagnose.removePhoto}
+              </button>
+            </div>
+          </div>
+        ) : cameraOpen ? (
+          <div className="camera-preview">
+            <video
+              ref={videoRef}
+              className="camera-preview__video"
+              autoPlay
+              playsInline
+              muted
+              aria-label={text.diagnose.cameraPreview}
+            />
+            {cameraError && (
+              <p className="alert alert--error tool__alert" role="alert">
+                {cameraError}
+              </p>
+            )}
+            <div className="dropzone__actions">
+              <button type="button" className="btn btn--primary btn--sm" onClick={takePhoto}>
+                {text.diagnose.takePhoto}
+              </button>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={closeCamera}>
+                {text.diagnose.cancel}
               </button>
             </div>
           </div>
@@ -180,19 +326,61 @@ export default function DiagnoseCard() {
                 <path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14" />
               </svg>
             </span>
-            <p className="dropzone__title">Drop a leaf photo here</p>
-            <p className="dropzone__hint">JPG or PNG. A close, well-lit shot of one leaf works best.</p>
-            <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileInputRef.current?.click()}>
-              {text.choosePhoto}
-            </button>
+            <p className="dropzone__title">{text.diagnose.dropPrompt}</p>
+            <p className="dropzone__hint">{text.diagnose.dropHint}</p>
+            <div className="dropzone__actions">
+              <button type="button" className="btn btn--secondary btn--sm" onClick={openCamera}>
+                {text.diagnose.capturePhoto}
+              </button>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileInputRef.current?.click()}>
+                {text.diagnose.choosePhoto}
+              </button>
+            </div>
+            {cameraError && (
+              <p className="alert alert--error tool__alert" role="alert">
+                {cameraError}
+              </p>
+            )}
           </div>
         )}
+        <label className="image-enhancement">
+          <input
+            type="checkbox"
+            checked={enhanceImage}
+            onChange={(event) => setEnhanceImage(event.target.checked)}
+          />
+          <span>
+            <strong>{text.diagnose.experimentalEnhancement}</strong>
+            <small>{text.diagnose.enhancementDisclaimer}</small>
+          </span>
+        </label>
       </div>
 
       <button type="button" className="btn btn--primary btn--lg btn--block tool__cta" onClick={handleDiagnose} disabled={busy || !file}>
         {busy && <span className="spinner" aria-hidden="true" />}
-        {status === "diagnosing" ? "Diagnosing…" : status === "speaking" ? "Synthesizing Kannada voice…" : "Diagnose"}
+        {status === "diagnosing"
+          ? text.diagnose.diagnosing
+          : status === "speaking"
+            ? text.diagnose.synthesizingVoice
+            : text.diagnose.diagnose}
       </button>
+
+      {result?.quality_warnings && result.quality_warnings.length > 0 && (
+        <p className="alert alert--warn tool__alert" role="status">
+          <span>
+            <strong>{text.diagnose.qualityWarningTitle}</strong>{" "}
+            {result.quality_warnings
+              .map((warning) => qualityWarningMessages[warning])
+              .join(" ")}
+          </span>
+        </p>
+      )}
+
+      {result?.enhancement_applied && (
+        <p className="tool__hint" role="status">
+          {text.diagnose.enhancementApplied}
+        </p>
+      )}
 
       {status === "error" && (
         <p className="alert alert--error tool__alert" role="alert">
@@ -202,7 +390,7 @@ export default function DiagnoseCard() {
 
       {status === "info" && result && (
         <p className="alert alert--warn tool__alert">
-          {result.message || "The vision model couldn't produce a confident diagnosis for this photo."}
+          {infoMessage}
         </p>
       )}
 
@@ -211,25 +399,25 @@ export default function DiagnoseCard() {
           {result.bounding_box_overlay && (
             <img
               src={`data:image/png;base64,${result.bounding_box_overlay}`}
-              alt="YOLOv8 result with detected regions highlighted"
+              alt={text.diagnose.overlayAlt}
               className="result__overlay"
             />
           )}
 
           <dl className="facts">
             <div className="facts__item">
-              <dt>{text.plantName}</dt>
-              <dd>{formatLabel(result.crop) || "Not identified"}</dd>
+              <dt>{text.diagnose.plantName}</dt>
+              <dd>{formatLabel(result.crop) || text.diagnose.notIdentified}</dd>
             </div>
             <div className="facts__item">
-              <dt>{text.disease}</dt>
-              <dd>{formatLabel(result.disease) || "Not identified"}</dd>
+              <dt>{text.diagnose.disease}</dt>
+              <dd>{formatLabel(result.disease) || text.diagnose.notIdentified}</dd>
             </div>
             {confidencePct !== null && (
               <div className="facts__item facts__item--wide">
-                <dt>Confidence</dt>
+                <dt>{text.diagnose.confidence}</dt>
                 <dd>
-                  <span className="meter" role="img" aria-label={`${confidencePct}% confidence`}>
+                  <span className="meter" role="img" aria-label={`${confidencePct}% ${text.diagnose.confidence.toLowerCase()}`}>
                     <span className="meter__fill" style={{ width: `${confidencePct}%` }} />
                   </span>
                   <span className="meter__value">{confidencePct}%</span>
@@ -239,22 +427,11 @@ export default function DiagnoseCard() {
           </dl>
 
           <div className="block">
-            <h3 className="block__title">{text.remedy}</h3>
-            <p className="result__en">{result.english || "No remedy was generated."}</p>
-          </div>
-
-          {status === "speaking" && (
-            <p className="tool__hint" role="status">
-              Translating remedy and preparing Kannada audio…
+            <h3 className="block__title">{text.diagnose.remedy}</h3>
+            <p className={language === "kn" ? "result__kn" : "result__en"} lang={language}>
+              {remedyText}
             </p>
-          )}
-
-          {kannadaRemedy && (
-            <div className="block">
-              <h3 className="block__title">ಪರಿಹಾರ ಕನ್ನಡದಲ್ಲಿ (Kannada remedy)</h3>
-              <p className="result__kn" lang="kn">{kannadaRemedy}</p>
-            </div>
-          )}
+          </div>
 
           {audioError && (
             <p className="alert alert--error tool__alert" role="alert">
@@ -266,14 +443,18 @@ export default function DiagnoseCard() {
             audioUrl={audioUrl}
             downloadName="agrovision-diagnosis-kannada.mp3"
             disabledMessage={
-              audioError ? "Audio is unavailable." : "Preparing Kannada audio…"
+              audioError ? text.diagnose.audioUnavailable : text.diagnose.preparingAudio
             }
           />
 
-          {result.sources && result.sources.length > 0 && <p className="tool__hint">Grounded in: {result.sources.join(", ")}</p>}
+          {result.sources && result.sources.length > 0 && <p className="tool__hint">{text.diagnose.groundedIn} {result.sources.join(", ")}</p>}
 
           {result.explanation_error && (
-            <p className="tool__hint">(Diagnosis succeeded, but the explanation step failed: {result.explanation_error})</p>
+            <p className="tool__hint">
+              {language === "en"
+                ? `${text.diagnose.explanationFailed} ${result.explanation_error}`
+                : text.diagnose.explanationFailed}
+            </p>
           )}
 
         </div>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLanguage } from "./LanguageContext";
 
 type SpeechRecognitionEventLike = Event & { results: { length: number; [index: number]: { [index: number]: { transcript: string } } } };
 type SpeechRecognitionLike = {
@@ -25,6 +26,7 @@ type VoiceAgentValue = {
 const VoiceAgentContext = createContext<VoiceAgentValue | null>(null);
 
 export function VoiceAgentProvider({ children }: { children: ReactNode }) {
+  const { language, text } = useLanguage();
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const keepListeningRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -45,7 +47,7 @@ export function VoiceAgentProvider({ children }: { children: ReactNode }) {
     const recognition = new Recognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-IN";
+    recognition.lang = language === "kn" ? "kn-IN" : "en-IN";
     recognition.onresult = (event) => {
       const parts: string[] = [];
       for (let index = 0; index < event.results.length; index += 1) {
@@ -68,15 +70,25 @@ export function VoiceAgentProvider({ children }: { children: ReactNode }) {
         setListening(false);
       }
     };
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = () => {
+      setListening(false);
+      setError(text.voice.recognitionFailed);
+    };
     recognitionRef.current = recognition;
 
     return () => {
       keepListeningRef.current = false;
       recognition.stop();
+      if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      if (recordingUrl) URL.revokeObjectURL(recordingUrl);
       recognitionRef.current = null;
+      setListening(false);
+    };
+  }, [language, text.voice.recognitionFailed]);
+
+  useEffect(() => {
+    return () => {
+      if (recordingUrl) URL.revokeObjectURL(recordingUrl);
     };
   }, [recordingUrl]);
 
@@ -116,7 +128,7 @@ export function VoiceAgentProvider({ children }: { children: ReactNode }) {
         keepListeningRef.current = false;
         streamRef.current?.getTracks().forEach((track) => track.stop());
         setListening(false);
-        setError("Microphone access is needed. Allow it in your browser and try again.");
+        setError(text.voice.microphoneRequired);
       }
     }
   }

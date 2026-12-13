@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import Logo from "../components/Logo";
 import AuthAside from "../components/AuthAside";
+import LanguageSelector from "../components/LanguageSelector";
+import { useLanguage } from "../lib/LanguageContext";
 import "./Auth.css";
 
 export default function SignUp() {
@@ -15,6 +17,7 @@ export default function SignUp() {
   const [submitting, setSubmitting] = useState(false);
 
   const { signUp } = useAuth();
+  const { language, text } = useLanguage();
   const navigate = useNavigate();
 
   async function handleSubmit(e: FormEvent) {
@@ -22,11 +25,11 @@ export default function SignUp() {
     setError("");
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError(text.auth.passwordMinLength);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(text.auth.passwordMismatch);
       return;
     }
 
@@ -35,7 +38,7 @@ export default function SignUp() {
       await signUp(name.trim(), contact.trim(), password, confirmPassword);
       navigate("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't create your account.");
+      setError(language === "en" && err instanceof Error ? err.message : text.auth.signUpError);
     } finally {
       setSubmitting(false);
     }
@@ -44,11 +47,12 @@ export default function SignUp() {
   return (
     <div className="authpage">
       <header className="authpage__header">
-        <div className="container">
+        <div className="container authpage__header-inner">
           <Link to="/" className="authpage__brand">
             <Logo size={30} />
             <span className="authpage__brand-name">AgroVision AI</span>
           </Link>
+          <LanguageSelector className="authpage__language" />
         </div>
       </header>
 
@@ -56,11 +60,10 @@ export default function SignUp() {
         <AuthAside />
         <div className="authpage__formcol">
           <form className="authcard" onSubmit={handleSubmit} noValidate>
-            <span className="authcard__eyebrow">Get started</span>
-            <h1 className="authcard__title">Create an account</h1>
+            <span className="authcard__eyebrow">{text.auth.getStarted}</span>
+            <h1 className="authcard__title">{text.auth.signUpTitle}</h1>
             <p className="authcard__sub">
-              Track your crop&apos;s diagnosis history and revisit past Kannada
-              voice reports anytime.
+              {text.auth.signUpDescription}
             </p>
 
             {error && (
@@ -71,7 +74,7 @@ export default function SignUp() {
 
             <div className="authcard__field">
               <label className="authcard__label" htmlFor="signup-name">
-                Name
+                {text.auth.name}
               </label>
               <input
                 id="signup-name"
@@ -81,13 +84,13 @@ export default function SignUp() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
+                placeholder={text.auth.namePlaceholder}
               />
             </div>
 
             <div className="authcard__field">
               <span className="authcard__label" id="signup-contact-label">
-                Contact type
+                {text.auth.contactType}
               </span>
               <div className="seg" role="radiogroup" aria-labelledby="signup-contact-label">
                 <button
@@ -100,7 +103,7 @@ export default function SignUp() {
                     setContact("");
                   }}
                 >
-                  Email
+                  {text.auth.email}
                 </button>
                 <button
                   type="button"
@@ -112,14 +115,14 @@ export default function SignUp() {
                     setContact("");
                   }}
                 >
-                  Phone
+                  {text.auth.phone}
                 </button>
               </div>
             </div>
 
             <div className="authcard__field">
               <label className="authcard__label" htmlFor="signup-contact">
-                {method === "email" ? "Email" : "Phone number"}
+                {method === "email" ? text.auth.email : text.auth.phoneNumber}
               </label>
               <input
                 id="signup-contact"
@@ -134,14 +137,14 @@ export default function SignUp() {
               />
               {method === "phone" && (
                 <p className="authcard__hint">
-                  Include the country code, or enter 10 digits for India (+91).
+                  {text.auth.phoneHint}
                 </p>
               )}
             </div>
 
             <div className="authcard__field">
               <label className="authcard__label" htmlFor="signup-password">
-                Password
+                {text.auth.password}
               </label>
               <input
                 id="signup-password"
@@ -151,13 +154,13 @@ export default function SignUp() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
+                placeholder={text.auth.passwordMinLength}
               />
             </div>
 
             <div className="authcard__field">
               <label className="authcard__label" htmlFor="signup-confirm-password">
-                Confirm password
+                {text.auth.confirmPassword}
               </label>
               <input
                 id="signup-confirm-password"
@@ -167,19 +170,19 @@ export default function SignUp() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your password"
+                placeholder={text.auth.confirmPasswordPlaceholder}
               />
             </div>
 
             <button type="submit" className="authcard__cta" disabled={submitting}>
-              {submitting ? "Creating account…" : "Create account"}
+              {submitting ? text.auth.signUpLoading : text.auth.signUpTitle}
             </button>
 
             <p className="authcard__switch">
-              Already have an account? <Link to="/signin">Sign in</Link>
+              {text.auth.alreadyAccount} <Link to="/signin">{text.auth.signInTitle}</Link>
             </p>
             <Link to="/" className="authcard__back">
-              ← Back to home
+              {text.auth.backHome}
             </Link>
           </form>
         </div>

@@ -12,14 +12,14 @@ export default function ToolCard() {
   const { text } = useLanguage();
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "diagnose", label: text.diagnosePhoto },
-    { id: "ask", label: text.askAgroVision },
-    { id: "paste", label: text.audioFromText },
+    { id: "diagnose", label: text.toolTabs.diagnose },
+    { id: "ask", label: text.toolTabs.ask },
+    { id: "paste", label: text.toolTabs.audio },
   ];
 
   return (
     <div id="tool" className="toolwrap">
-      <div className="tabs" role="tablist" aria-label="AgroVision tool mode">
+      <div className="tabs" role="tablist" aria-label={text.home.toolModeLabel}>
         {tabs.map((t) => (
           <button
             key={t.id}

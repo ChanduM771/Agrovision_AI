@@ -284,8 +284,6 @@ def infer_crop(filename: str) -> str:
         return "potato"
     if "corn" in stem or "maize" in stem:
         return "corn"
-    if "chilli" in stem or "chili" in stem:
-        return "chilli"
     return "general"
 
 
@@ -340,6 +338,9 @@ def _advice_document(disease_key: str, advice: dict) -> tuple[str, str]:
     ):
         if advice.get(field):
             sections.append(f"{label}: {advice[field]}")
+    sources = advice.get("sources", [])
+    if sources:
+        sections.append(f"Sources: {'; '.join(str(source) for source in sources)}")
     return "\n".join(sections), crop
 
 
@@ -728,7 +729,7 @@ def _curated_diagnosis_advice(payload: dict) -> dict | None:
         )
     return {
         "english": "\n".join(lines),
-        "sources": [DISEASE_ADVICE_PATH.name],
+        "sources": advice.get("sources") or [DISEASE_ADVICE_PATH.name],
     }
 
 
@@ -745,6 +746,11 @@ def diagnose():
     if len(image_bytes) > agrovision_service.MAX_IMAGE_SIZE:
         return jsonify({"error": "Photo is too large. Choose an image under 5 MB."}), 413
 
+    enhance_value = request.form.get("enhance", "false").lower()
+    if enhance_value not in {"true", "false"}:
+        return jsonify({"error": "The enhance field must be true or false."}), 400
+    enhance_image = enhance_value == "true"
+
     if not agrovision_service.available():
         return (
             jsonify(
@@ -759,7 +765,7 @@ def diagnose():
             503,
         )
     try:
-        result = agrovision_service.predict(image_bytes)
+        result = agrovision_service.predict(image_bytes, enhance=enhance_image)
     except Exception as exc:  # noqa: BLE001
         app.logger.exception("Local AgroVision prediction failed")
         return (
