@@ -203,6 +203,12 @@ svg {
   margin-inline: auto;
 }
 
+@media (min-width: 1440px) {
+  .container {
+    width: min(90vw, 2800px);
+  }
+}
+
 .eyebrow {
   display: inline-flex;
   align-items: center;

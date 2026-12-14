@@ -1,6 +1,7 @@
 import Logo from "./Logo";
 import "./Footer.css";
 import { useLanguage } from "../lib/LanguageContext";
+import { Link } from "react-router-dom";
 
 export default function Footer() {
   const { language, text } = useLanguage();
@@ -21,7 +22,7 @@ export default function Footer() {
           <h3>{text.footer.product}</h3>
           <a href="/#tool">{text.footer.tryTool}</a>
           <a href="/#product">{text.footer.capabilities}</a>
-          <a href="/#how">{text.footer.howItWorks}</a>
+          <Link to="/architecture">{text.footer.howItWorks}</Link>
           <a href="/#coverage">{text.footer.coverage}</a>
         </nav>
 

@@ -57,6 +57,7 @@ AgroVision AI is a full-stack AI-powered crop disease detection platform built f
 | 🔍 **Instant AI Diagnosis** | Upload a leaf photo → disease name, confidence score & severity in seconds |
 | 🧠 **Dual Inference Engine** | Crop-specific local Keras models with optional Gemini Vision fallback |
 | 💬 **AI Chat Assistant** | Ask follow-up questions about your diagnosis in context |
+| 🔎 **Semantic Advice Search** | Retrieve relevant disease-advice sections by meaning with ChromaDB |
 | 📄 **PDF Report Export** | Save and share your diagnosis report |
 | 🌍 **Bilingual — EN / KN** | English app interface with Kannada diagnosis and AI chat support |
 | 🌙 **Dark Mode** | Deep black-green theme, preference persisted |
@@ -99,12 +100,14 @@ agrovision-ai/
 │   │   ├── chat.py             ← POST /api/chat — Gemini-powered Q&A
 │   │   ├── auth.py             ← Register, login, JWT
 │   │   ├── history.py          ← Scan history (authenticated)
-│   │   └── admin.py            ← Admin CRUD endpoints
+│   │   ├── admin.py            ← Admin CRUD endpoints
+│   │   └── knowledge.py        ← Semantic disease-knowledge search endpoint
 │   ├── ai/
 │   │   ├── model.py            ← ONNX MobileNetV2 wrapper + PlantVillage label mapping
 │   │   ├── predict.py          ← Inference pipeline: ONNX → Gemini fallback
 │   │   ├── gemini_vision.py    ← Gemini Vision API integration
-│   │   └── advice.py           ← Disease advice JSON lookup
+│   │   ├── advice.py           ← Disease advice JSON lookup
+│   │   └── knowledge.py       ← ChromaDB index and semantic retrieval
 │   ├── db/
 │   │   └── database.py         ← SQLite (WAL), schema init, demo seed
 │   └── utils/
@@ -149,8 +152,12 @@ result     │  Gemini Vision   │  ← Open-ended diagnosis, any disease
           or return raw diagnosis
                     │
                     ▼
-         Advice lookup (treatment
-         steps, products, prevention)
+        ChromaDB retrieves matching
+        advice sections for scan results
+        and follow-up questions
+                   │
+        Gemini explains the retrieved
+        guidance for the farmer
 ```
 
 ---
@@ -227,6 +234,29 @@ Email and password are read from `ADMIN_EMAIL` and `ADMIN_PASSWORD` when the dat
 |--------|----------|------|-------------|
 | `POST` | `/api/chat` | Optional | Ask follow-up about diagnosis. Body: `{ message, context, history, lang }` |
 
+### Semantic disease-knowledge search
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `POST` | `/api/knowledge/search` | None | Find semantically similar disease-advice sections |
+
+Example request:
+```json
+{
+  "query": "How can I stop this fungus spreading?",
+  "crop": "tomato",
+  "disease": "Tomato Early Blight",
+  "limit": 5
+}
+```
+
+The endpoint indexes sections from `model/disease_advice.json` in a persistent
+ChromaDB collection under `backend/rag_data/chroma/`. The index is refreshed
+when the JSON source changes. Diagnosis follow-up chats use semantic search
+filtered to the diagnosed disease and crop; matched sections are returned as
+`knowledge_sources`. Lower cosine distance means a closer match. The first
+search may download ChromaDB's default embedding model.
+
 ### Auth
 
 | Method | Endpoint | Description |
@@ -268,6 +298,7 @@ Email and password are read from `ADMIN_EMAIL` and `ADMIN_PASSWORD` when the dat
 - JWT auth (PyJWT) + PBKDF2 password hashing (passlib)
 - ONNX Runtime — MobileNetV2 local inference
 - Google Gemini Vision API — open-ended fallback diagnosis + chat
+- ChromaDB — persistent semantic search over curated disease-advice text
 - Pillow — image validation & preprocessing
 
 **Frontend**
@@ -297,6 +328,7 @@ The UI is fully bilingual. Language is saved to `localStorage` under key `shamba
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | `sqlite:///./shamba.db` | Database connection string |
+| `CHROMA_DB_PATH` | `backend/rag_data/chroma/` | Persistent semantic-search index directory |
 | `JWT_SECRET` | *(insecure default)* | **Change in production** |
 | `GEMINI_API_KEY` | — | Required for fallback diagnosis + chat |
 

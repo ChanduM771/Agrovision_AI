@@ -24,6 +24,7 @@ MAPPINGS_DIR = MODEL_DIR / "class_mappings"
 CROP_CLASS_ORDER = ("apple", "corn", "potato", "tomato")
 IMAGE_SIZE = (224, 224)
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MIN_CONFIDENCE = 0.5
 LOW_LIGHT_MEAN = 45
 OVEREXPOSED_MEAN = 220
 BLUR_LAPLACIAN_VARIANCE = 40
@@ -229,7 +230,15 @@ def predict(image_bytes: bytes, enhance: bool = False) -> dict:
     crop_scores = np.asarray(
         keras.ops.convert_to_numpy(crop_model(crop_features, training=False))
     )[0]
-    detected_crop = CROP_CLASS_ORDER[int(np.argmax(crop_scores))]
+    crop_index = int(np.argmax(crop_scores))
+    crop_confidence = float(crop_scores[crop_index])
+    if crop_confidence < MIN_CONFIDENCE:
+        return {
+            "status": "low_confidence_recapture_needed",
+            "confidence": round(crop_confidence, 4),
+            "quality_warnings": quality_warnings,
+        }
+    detected_crop = CROP_CLASS_ORDER[crop_index]
 
     probabilities = np.asarray(
         keras.ops.convert_to_numpy(
@@ -237,6 +246,13 @@ def predict(image_bytes: bytes, enhance: bool = False) -> dict:
         )
     )[0]
     class_index = int(np.argmax(probabilities))
+    disease_confidence = float(probabilities[class_index])
+    if disease_confidence < MIN_CONFIDENCE:
+        return {
+            "status": "low_confidence_recapture_needed",
+            "confidence": round(disease_confidence, 4),
+            "quality_warnings": quality_warnings,
+        }
     disease = class_names[detected_crop].get(class_index)
     if disease is None:
         raise RuntimeError(
@@ -250,7 +266,7 @@ def predict(image_bytes: bytes, enhance: bool = False) -> dict:
         "crop_id": detected_crop,
         "disease": disease,
         "disease_id": disease,
-        "confidence": round(float(probabilities[class_index]), 4),
+        "confidence": round(disease_confidence, 4),
         "model": f"{detected_crop.title()}_EfficientNetB0.keras",
         "quality_warnings": quality_warnings,
         "enhancement_applied": enhance,

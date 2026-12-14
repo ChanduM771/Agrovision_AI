@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 
 export type Language = "en" | "kn";
 
@@ -46,6 +47,32 @@ type Copy = {
     ctaDescription: string;
     openTool: string;
     createAccount: string;
+  };
+  architecture: {
+    pageTitle: string;
+    eyebrow: string;
+    title: string;
+    intro: string;
+    systemsTitle: string;
+    systems: { title: string; body: string }[];
+    flowTitle: string;
+    flowIntro: string;
+    steps: { title: string; body: string }[];
+    confidenceNoteTitle: string;
+    confidenceNoteBody: string;
+    knowledgeTitle: string;
+    diagnosisPathTitle: string;
+    diagnosisPathBody: string;
+    askPathTitle: string;
+    askPathBody: string;
+    voiceTitle: string;
+    voiceBody: string;
+    dataTitle: string;
+    dataBody: string;
+    correctionsTitle: string;
+    corrections: string[];
+    ctaIntro: string;
+    tryTool: string;
   };
   footer: {
     description: string;
@@ -122,6 +149,7 @@ type Copy = {
     sampleQuestions: string[];
     button: string;
     thinking: string;
+    generateAudio: string;
     synthesizing: string;
     voiceSynthesizing: string;
     groundedIn: string;
@@ -199,7 +227,7 @@ type Copy = {
 const copy: Record<Language, Copy> = {
   en: {
     documentTitle: "AgroVision AI — Agriculture knowledge, in your language",
-    brandTagline: "Agriculture knowledge, in your language",
+    brandTagline: "Agriculture knowledge in Kannada",
     navigation: {
       ariaLabel: "Primary navigation",
       mobileAriaLabel: "Mobile navigation",
@@ -222,7 +250,7 @@ const copy: Record<Language, Copy> = {
     home: {
       skipToTool: "Skip to the tool",
       toolModeLabel: "AgroVision tool mode",
-      heroBadge: "Agriculture knowledge, in your language",
+      heroBadge: "Agriculture knowledge in Kannada",
       heroTitle: "Crop diagnosis and agronomy advice,",
       heroEmphasis: " spoken in Kannada.",
       heroDescription: "Photograph a leaf or ask a question in plain language. AgroVision AI answers from ICAR and FAO agronomy references and reads the result aloud for farmers in Karnataka.",
@@ -243,17 +271,61 @@ const copy: Record<Language, Copy> = {
         { title: "Grounded and traceable", body: "Retrieval over ICAR and FAO documents, with source names shown so advice can be checked." },
       ],
       pipelineEyebrow: "The pipeline",
-      pipelineTitle: "From photo to spoken answer",
-      pipelineDescription: "Three steps, no typing required. Everything runs behind a single screen.",
+      pipelineTitle: "From photo to grounded guidance",
+      pipelineDescription: "A web app sends photos and questions to a Flask API. Diagnosis uses a confidence gate before any treatment guidance is returned.",
       pipelineSteps: [
-        { title: "Diagnose", body: "The vision model reads the crop image, then the retrieval pipeline grounds its explanation in ICAR and FAO agronomy documents." },
-        { title: "Translate", body: "The explanation is translated into Kannada while preserving crop and chemical names." },
-        { title: "Speak", body: "Kannada text-to-speech reads the result aloud for farmers in the field." },
+        { title: "Prepare and identify", body: "The Flask API checks the uploaded photo, then the crop classifier selects Apple, Corn, Potato, or Tomato." },
+        { title: "Classify with a confidence gate", body: "The selected crop's EfficientNet-B0 disease model predicts a class. Below 50% crop or disease confidence, AgroVision abstains and asks for a clearer photo." },
+        { title: "Provide grounded guidance", body: "Successful diagnoses use matching curated advice or fall back to ChromaDB retrieval and Gemini. Kannada audio is available as an optional step." },
       ],
       ctaTitle: "See it work on a real leaf.",
-      ctaDescription: "Try the tool without an account. Sign up to keep your diagnosis history.",
+      ctaDescription: "Try the tool without an account. Create an AgroVision AI account.",
       openTool: "Open the tool",
       createAccount: "Create account",
+    },
+    architecture: {
+      pageTitle: "How the application works",
+      eyebrow: "Application architecture",
+      title: "From a leaf photo to grounded farming guidance",
+      intro: "This is the workflow implemented in the current AgroVision AI web app—not a mobile-native or video-detection pipeline.",
+      systemsTitle: "What runs in the application",
+      systems: [
+        { title: "Web interface", body: "React, TypeScript, and Vite handle photo upload, questions, results, and language controls." },
+        { title: "API backend", body: "Flask validates requests and coordinates image inference, knowledge retrieval, and voice endpoints." },
+        { title: "Local vision models", body: "A crop classifier routes to a crop-specific EfficientNet-B0 disease model for Apple, Corn, Potato, or Tomato, covering 23 disease/healthy labels." },
+        { title: "Knowledge and voice", body: "ChromaDB retrieves local reference content, Gemini generates answers, and gTTS creates Kannada audio when requested." },
+      ],
+      flowTitle: "Photo diagnosis flow",
+      flowIntro: "After upload, the crop is selected automatically; there is no crop-confirmation or manual-override step.",
+      steps: [
+        { title: "Upload or capture a leaf photo", body: "The React web app sends the selected image to the Flask diagnosis endpoint." },
+        { title: "Validate and prepare the image", body: "The backend enforces a 5 MB upload limit, checks image decoding, applies orientation and RGB conversion, resizes to 224 × 224, and reports advisory quality warnings." },
+        { title: "Select a crop, then classify disease", body: "Features from the four crop models feed the crop classifier. Its selected crop determines which crop-specific disease model runs." },
+        { title: "Apply the confidence gate", body: "If crop or disease confidence is below 50%, AgroVision abstains, asks for a clearer photo, and skips treatment advice." },
+        { title: "Build guidance for confident results", body: "A matching curated advice entry is used first. If none matches, relevant local ChromaDB content is retrieved and Gemini generates an explanation." },
+        { title: "Return the result to the web app", body: "The interface displays the crop, disease, confidence, and available guidance. Kannada translation and gTTS audio are available through separate voice actions." },
+      ],
+      confidenceNoteTitle: "What the 50% gate means",
+      confidenceNoteBody: "This compares model confidence scores; it is a confidence-based abstention rule, not a true out-of-distribution detector. An unfamiliar image can still receive a high softmax score.",
+      knowledgeTitle: "A separate question-answer path",
+      diagnosisPathTitle: "Photo diagnosis",
+      diagnosisPathBody: "Local models identify the crop and disease. Successful predictions use curated advice when available, with RAG and Gemini as the fallback explanation path.",
+      askPathTitle: "Ask AgroVision",
+      askPathBody: "A typed or spoken question goes to Flask, which retrieves relevant local ICAR/FAO references from ChromaDB and asks Gemini for an English and Kannada answer with source names.",
+      voiceTitle: "Kannada voice",
+      voiceBody: "Voice is an optional output, not part of disease inference. The app can synthesize Kannada text with gTTS; the text-to-speech endpoint can translate English with Gemini first.",
+      dataTitle: "Data and persistence",
+      dataBody: "ChromaDB stores the local retrieval index. SQLite is used for account and login-session data. Diagnosis history is not currently saved to Firebase Firestore or a history dashboard.",
+      correctionsTitle: "Components implemented in this application",
+      corrections: [
+        "React, TypeScript, and Vite provide the web interface for photo diagnosis and farming questions.",
+        "A Flask API handles image diagnosis, question answering, and voice requests.",
+        "A crop classifier selects from four crop-specific EfficientNet-B0 disease models, covering 23 labels.",
+        "ChromaDB retrieves local agricultural references, and Gemini generates answers from retrieved context.",
+        "gTTS provides optional Kannada audio, and SQLite stores account and login-session data.",
+      ],
+      ctaIntro: "Ready to try a photo diagnosis?",
+      tryTool: "Try photo diagnosis",
     },
     footer: {
       description: "A crop diagnosis and agronomy assistant for Karnataka farmers: vision, retrieval-grounded answers, and Kannada voice output.",
@@ -322,7 +394,7 @@ const copy: Record<Language, Copy> = {
     ask: {
       eyebrow: "Ask · powered by Gemini",
       title: "Ask AgroVision AI",
-      description: "Type a question the way a farmer would ask it. AgroVision answers as an agronomist, then reads the answer aloud in Kannada.",
+      description: "Type a question the way a farmer would ask it. AgroVision answers as an agronomist. Generate Kannada audio if you want to hear the answer aloud.",
       audioDisabled: "Ask a question to enable audio.",
       yourQuestion: "Your question",
       placeholder: "e.g. My tomato leaves have brown spots, what should I do?",
@@ -333,6 +405,7 @@ const copy: Record<Language, Copy> = {
       ],
       button: "Ask AgroVision",
       thinking: "Thinking…",
+      generateAudio: "Generate Kannada audio",
       synthesizing: "Synthesizing Kannada voice…",
       voiceSynthesizing: "Synthesizing voice…",
       groundedIn: "Grounded in:",
@@ -376,13 +449,13 @@ const copy: Record<Language, Copy> = {
     auth: {
       asideTitle: "Agronomy advice that speaks your farmers' language.",
       asidePoints: [
-        "Save your diagnosis history and voice reports",
+        "Photo-based crop diagnosis and agronomy guidance",
         "Answers grounded in ICAR and FAO references",
         "Every result can be read aloud in Kannada",
       ],
       welcomeBack: "Welcome back",
       signInTitle: "Sign in",
-      signInDescription: "Sign in to save your diagnosis history and voice reports.",
+      signInDescription: "Sign in to your AgroVision AI account. Photo diagnosis is also available without signing in.",
       contactLabel: "Email or phone number",
       emailOrPhonePlaceholder: "you@example.com or +91 98765 43210",
       password: "Password",
@@ -393,7 +466,7 @@ const copy: Record<Language, Copy> = {
       signInError: "Couldn't sign in.",
       getStarted: "Get started",
       signUpTitle: "Create an account",
-      signUpDescription: "Track your crop's diagnosis history and revisit past Kannada voice reports anytime.",
+      signUpDescription: "Create an AgroVision AI account. You can try photo diagnosis without signing in.",
       name: "Name",
       namePlaceholder: "Your name",
       contactType: "Contact type",
@@ -412,7 +485,7 @@ const copy: Record<Language, Copy> = {
   },
   kn: {
     documentTitle: "AgroVision AI — ಕೃಷಿ ಜ್ಞಾನ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ",
-    brandTagline: "ಕೃಷಿ ಜ್ಞಾನ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ",
+    brandTagline: "ಕನ್ನಡದಲ್ಲಿ ಕೃಷಿ ಜ್ಞಾನ",
     navigation: {
       ariaLabel: "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಷನ್",
       mobileAriaLabel: "ಮೊಬೈಲ್ ನ್ಯಾವಿಗೇಷನ್",
@@ -435,7 +508,7 @@ const copy: Record<Language, Copy> = {
     home: {
       skipToTool: "ಮುಖ್ಯ ಸಾಧನಕ್ಕೆ ಹೋಗಿ",
       toolModeLabel: "AgroVision ಸಾಧನದ ವಿಧಾನ",
-      heroBadge: "ಕೃಷಿ ಜ್ಞಾನ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ",
+      heroBadge: "ಕನ್ನಡದಲ್ಲಿ ಕೃಷಿ ಜ್ಞಾನ",
       heroTitle: "ಬೆಳೆ ರೋಗ ನಿರ್ಣಯ ಮತ್ತು ಕೃಷಿ ಸಲಹೆ,",
       heroEmphasis: " ಕನ್ನಡದಲ್ಲೇ ಕೇಳಿ.",
       heroDescription: "ಎಲೆಯ ಫೋಟೋ ತೆಗೆದು ಅಥವಾ ಸರಳವಾಗಿ ಪ್ರಶ್ನೆ ಕೇಳಿ. AgroVision AI, ICAR ಮತ್ತು FAO ಕೃಷಿ ಮಾಹಿತಿಯ ಆಧಾರದಲ್ಲಿ ಉತ್ತರಿಸಿ, ಕರ್ನಾಟಕದ ರೈತರಿಗೆ ಅದನ್ನು ಧ್ವನಿಯಾಗಿ ಓದುತ್ತದೆ.",
@@ -456,17 +529,61 @@ const copy: Record<Language, Copy> = {
         { title: "ಮೂಲಗಳೊಂದಿಗೆ ಮಾಹಿತಿ", body: "ICAR ಮತ್ತು FAO ದಾಖಲೆಗಳಿಂದ ಸಂಬಂಧಿತ ಮಾಹಿತಿ ಪಡೆದು, ಪರಿಶೀಲಿಸಲು ಮೂಲಗಳ ಹೆಸರನ್ನೂ ತೋರಿಸುತ್ತದೆ." },
       ],
       pipelineEyebrow: "ಕಾರ್ಯವಿಧಾನ",
-      pipelineTitle: "ಫೋಟೋದಿಂದ ಧ್ವನಿ ಉತ್ತರದವರೆಗೆ",
-      pipelineDescription: "ಟೈಪ್ ಮಾಡದೆ ಮೂರು ಹಂತಗಳಲ್ಲಿ ಉತ್ತರ ಪಡೆಯಿರಿ.",
+      pipelineTitle: "ಫೋಟೋದಿಂದ ಆಧಾರಿತ ಕೃಷಿ ಸಲಹೆಯವರೆಗೆ",
+      pipelineDescription: "ವೆಬ್ ಆಪ್ ಫೋಟೋ ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು Flask API ಗೆ ಕಳುಹಿಸುತ್ತದೆ. ರೋಗ ಪತ್ತೆಯ ನಂತರ ಸಲಹೆ ನೀಡುವ ಮೊದಲು ವಿಶ್ವಾಸದ ಮಟ್ಟ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.",
       pipelineSteps: [
-        { title: "ರೋಗ ಪತ್ತೆ", body: "ಚಿತ್ರ ಮಾದರಿ ಬೆಳೆಯ ಫೋಟೋ ಪರಿಶೀಲಿಸುತ್ತದೆ; ನಂತರ ICAR ಮತ್ತು FAO ಕೃಷಿ ದಾಖಲೆಗಳ ಆಧಾರದಲ್ಲಿ ವಿವರಣೆ ಸಿದ್ಧವಾಗುತ್ತದೆ." },
-        { title: "ಅನುವಾದ", body: "ಬೆಳೆ ಮತ್ತು ಔಷಧಿಗಳ ಹೆಸರುಗಳನ್ನು ಉಳಿಸಿಕೊಂಡು ವಿವರಣೆಯನ್ನು ಕನ್ನಡಕ್ಕೆ ಅನುವಾದಿಸಲಾಗುತ್ತದೆ." },
-        { title: "ಧ್ವನಿ", body: "ಕನ್ನಡ ಪಠ್ಯ-ಧ್ವನಿ ತಂತ್ರಜ್ಞಾನವು ಹೊಲದಲ್ಲಿರುವ ರೈತರಿಗೆ ಉತ್ತರವನ್ನು ಓದುತ್ತದೆ." },
+        { title: "ಚಿತ್ರ ಸಿದ್ಧತೆ ಮತ್ತು ಬೆಳೆ ಗುರುತು", body: "Flask API ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಫೋಟೋ ಪರಿಶೀಲಿಸಿ, Apple, Corn, Potato ಅಥವಾ Tomato ಅನ್ನು ಬೆಳೆ ವರ್ಗೀಕರಣ ಮಾದರಿ ಆಯ್ಕೆಮಾಡುತ್ತದೆ." },
+        { title: "ವಿಶ್ವಾಸದ ಮಿತಿ ಸಹಿತ ರೋಗ ವರ್ಗೀಕರಣ", body: "ಆಯ್ಕೆಯಾದ ಬೆಳೆಯ EfficientNet-B0 ರೋಗ ಮಾದರಿ ವರ್ಗವನ್ನು ಊಹಿಸುತ್ತದೆ. ಬೆಳೆ ಅಥವಾ ರೋಗದ ವಿಶ್ವಾಸ 50% ಕ್ಕಿಂತ ಕಡಿಮೆಯಿದ್ದರೆ, ಸ್ಪಷ್ಟ ಫೋಟೋ ಕೇಳಲು AgroVision ಫಲಿತಾಂಶ ನೀಡುವುದನ್ನು ತಡೆಯುತ್ತದೆ." },
+        { title: "ಮೂಲಾಧಾರಿತ ಸಲಹೆ", body: "ಯಶಸ್ವಿ ಪತ್ತೆಗೆ ಹೊಂದುವ ಸಂಗ್ರಹಿತ ಸಲಹೆ ಮೊದಲು ಬಳಸಲಾಗುತ್ತದೆ; ಇಲ್ಲದಿದ್ದರೆ ChromaDB ಮತ್ತು Gemini ಮೂಲಕ ಉತ್ತರ ಸಿದ್ಧವಾಗುತ್ತದೆ. ಕನ್ನಡ ಧ್ವನಿ ಐಚ್ಛಿಕವಾಗಿದೆ." },
       ],
       ctaTitle: "ನಿಜವಾದ ಎಲೆಯ ಫೋಟೋದಲ್ಲಿ ಪ್ರಯತ್ನಿಸಿ.",
-      ctaDescription: "ಖಾತೆ ಇಲ್ಲದೆ ಸಾಧನವನ್ನು ಪ್ರಯತ್ನಿಸಿ. ರೋಗ ಪತ್ತೆ ಇತಿಹಾಸ ಉಳಿಸಲು ನೋಂದಣಿ ಮಾಡಿ.",
+      ctaDescription: "ಖಾತೆಯಿಲ್ಲದೆ ಸಾಧನವನ್ನು ಪ್ರಯತ್ನಿಸಿ. AgroVision AI ಖಾತೆ ತೆರೆಯಿರಿ.",
       openTool: "ಸಾಧನ ತೆರೆಯಿರಿ",
       createAccount: "ಖಾತೆ ತೆರೆಯಿರಿ",
+    },
+    architecture: {
+      pageTitle: "ಅಪ್ಲಿಕೇಶನ್ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
+      eyebrow: "ಅಪ್ಲಿಕೇಶನ್ ವಿನ್ಯಾಸ",
+      title: "ಎಲೆಯ ಫೋಟೋದಿಂದ ಆಧಾರಿತ ಕೃಷಿ ಸಲಹೆಯವರೆಗೆ",
+      intro: "ಇದು ಪ್ರಸ್ತುತ AgroVision AI ವೆಬ್ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ಇರುವ ಕಾರ್ಯವಿಧಾನ. ಇದು ಸ್ಥಳೀಯ ಮೊಬೈಲ್ ಆಪ್ ಅಥವಾ ವೀಡಿಯೊ ಪತ್ತೆ ವ್ಯವಸ್ಥೆಯಲ್ಲ.",
+      systemsTitle: "ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ಬಳಸುವ ಘಟಕಗಳು",
+      systems: [
+        { title: "ವೆಬ್ ಇಂಟರ್ಫೇಸ್", body: "React, TypeScript ಮತ್ತು Vite ಫೋಟೋ ಅಪ್‌ಲೋಡ್, ಪ್ರಶ್ನೆಗಳು, ಫಲಿತಾಂಶಗಳು ಹಾಗೂ ಭಾಷಾ ಆಯ್ಕೆಗಳನ್ನು ನಿರ್ವಹಿಸುತ್ತವೆ." },
+        { title: "API ಬ್ಯಾಕೆಂಡ್", body: "Flask ವಿನಂತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ಚಿತ್ರ ಮಾದರಿ, ಮಾಹಿತಿ ಹುಡುಕಾಟ ಮತ್ತು ಧ್ವನಿ ಸೇವೆಗಳನ್ನು ಸಂಯೋಜಿಸುತ್ತದೆ." },
+        { title: "ಸ್ಥಳೀಯ ಚಿತ್ರ ಮಾದರಿಗಳು", body: "ಬೆಳೆ ವರ್ಗೀಕರಣ ಮಾದರಿ Apple, Corn, Potato ಅಥವಾ Tomato ಗಾಗಿ ಪ್ರತ್ಯೇಕ EfficientNet-B0 ರೋಗ ಮಾದರಿಯನ್ನು ಆಯ್ಕೆಮಾಡುತ್ತದೆ; ಒಟ್ಟು 23 ರೋಗ/ಆರೋಗ್ಯಕರ ವರ್ಗಗಳಿವೆ." },
+        { title: "ಜ್ಞಾನ ಮತ್ತು ಧ್ವನಿ", body: "ChromaDB ಸ್ಥಳೀಯ ಮಾಹಿತಿಯನ್ನು ಹುಡುಕುತ್ತದೆ, Gemini ಉತ್ತರ ರಚಿಸುತ್ತದೆ ಮತ್ತು ಕೇಳಿದಾಗ gTTS ಕನ್ನಡ ಧ್ವನಿ ಸೃಷ್ಟಿಸುತ್ತದೆ." },
+      ],
+      flowTitle: "ಫೋಟೋ ರೋಗ ಪತ್ತೆ ಕ್ರಮ",
+      flowIntro: "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಆದ ನಂತರ ಬೆಳೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಆಯ್ಕೆಮಾಡಲಾಗುತ್ತದೆ; ಕೈಯಾರೆ ದೃಢೀಕರಿಸುವ ಅಥವಾ ಬದಲಿಸುವ ಹಂತವಿಲ್ಲ.",
+      steps: [
+        { title: "ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಅಥವಾ ಸೆರೆಹಿಡಿಯಿರಿ", body: "React ವೆಬ್ ಅಪ್ಲಿಕೇಶನ್ ಆಯ್ಕೆಮಾಡಿದ ಚಿತ್ರವನ್ನು Flask ರೋಗ ಪತ್ತೆ API ಗೆ ಕಳುಹಿಸುತ್ತದೆ." },
+        { title: "ಚಿತ್ರ ಪರಿಶೀಲಿಸಿ ಸಿದ್ಧಪಡಿಸಿ", body: "ಬ್ಯಾಕೆಂಡ್ 5 MB ಅಪ್‌ಲೋಡ್ ಮಿತಿಯನ್ನು ಜಾರಿಗೊಳಿಸಿ, ಚಿತ್ರ ಓದಬಹುದೇ ಎಂದು ಪರಿಶೀಲಿಸಿ, ದಿಕ್ಕು ಸರಿಪಡಿಸಿ, RGB ಗೆ ಬದಲಿಸಿ, 224 × 224 ಗಾತ್ರಕ್ಕೆ ಮರುಗಾತ್ರಗೊಳಿಸಿ, ಗುಣಮಟ್ಟದ ಸಲಹೆಗಳನ್ನು ನೀಡುತ್ತದೆ." },
+        { title: "ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ರೋಗ ವರ್ಗೀಕರಿಸಿ", body: "ನಾಲ್ಕು ಬೆಳೆ ಮಾದರಿಗಳ ವೈಶಿಷ್ಟ್ಯಗಳು ಬೆಳೆ ವರ್ಗೀಕರಣ ಮಾದರಿಗೆ ಹೋಗುತ್ತವೆ. ಆಯ್ಕೆಯಾದ ಬೆಳೆಯ ಪ್ರತ್ಯೇಕ ರೋಗ ಮಾದರಿ ಮುಂದಿನ ಹಂತದಲ್ಲಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ." },
+        { title: "ವಿಶ್ವಾಸದ ಮಿತಿ ಪರಿಶೀಲಿಸಿ", body: "ಬೆಳೆ ಅಥವಾ ರೋಗದ ವಿಶ್ವಾಸ 50% ಕ್ಕಿಂತ ಕಡಿಮೆಯಿದ್ದರೆ AgroVision ಫಲಿತಾಂಶ ನೀಡದೆ, ಸ್ಪಷ್ಟ ಫೋಟೋ ಕೇಳುತ್ತದೆ ಮತ್ತು ಚಿಕಿತ್ಸಾ ಸಲಹೆ ನೀಡುವುದಿಲ್ಲ." },
+        { title: "ವಿಶ್ವಾಸಾರ್ಹ ಫಲಿತಾಂಶಕ್ಕೆ ಸಲಹೆ ಸಿದ್ಧಪಡಿಸಿ", body: "ಹೊಂದುವ ಸಂಗ್ರಹಿತ ಸಲಹೆ ಇದ್ದರೆ ಅದನ್ನು ಮೊದಲು ಬಳಸಲಾಗುತ್ತದೆ. ಇಲ್ಲದಿದ್ದರೆ ChromaDB ಯಲ್ಲಿನ ಸ್ಥಳೀಯ ಮಾಹಿತಿಯನ್ನು ಪಡೆದು Gemini ವಿವರಣೆ ರಚಿಸುತ್ತದೆ." },
+        { title: "ಫಲಿತಾಂಶವನ್ನು ವೆಬ್ ಅಪ್ಲಿಕೇಶನ್‌ಗೆ ಕಳುಹಿಸಿ", body: "ಇಂಟರ್ಫೇಸ್ ಬೆಳೆ, ರೋಗ, ವಿಶ್ವಾಸ ಮತ್ತು ಲಭ್ಯವಿರುವ ಸಲಹೆಯನ್ನು ತೋರಿಸುತ್ತದೆ. ಕನ್ನಡ ಅನುವಾದ ಮತ್ತು gTTS ಧ್ವನಿ ಪ್ರತ್ಯೇಕವಾಗಿ ಬಳಸಬಹುದು." },
+      ],
+      confidenceNoteTitle: "50% ವಿಶ್ವಾಸ ಮಿತಿಯ ಅರ್ಥ",
+      confidenceNoteBody: "ಇದು ಮಾದರಿಯ ವಿಶ್ವಾಸದ ಅಂಕಗಳನ್ನು ಹೋಲಿಸುವ ನಿಯಮ ಮಾತ್ರ; ನಿಜವಾದ ಹೊರಗಿನ-ವಿತರಣೆಯ ಪತ್ತೆ ಅಲ್ಲ. ಪರಿಚಯವಿಲ್ಲದ ಚಿತ್ರಕ್ಕೂ ಮಾದರಿ ಹೆಚ್ಚಿನ softmax ಅಂಕ ನೀಡಬಹುದು.",
+      knowledgeTitle: "ಪ್ರತ್ಯೇಕ ಪ್ರಶ್ನೆ-ಉತ್ತರ ಕ್ರಮ",
+      diagnosisPathTitle: "ಫೋಟೋ ರೋಗ ಪತ್ತೆ",
+      diagnosisPathBody: "ಸ್ಥಳೀಯ ಮಾದರಿಗಳು ಬೆಳೆ ಮತ್ತು ರೋಗ ಗುರುತಿಸುತ್ತವೆ. ಯಶಸ್ವಿ ಫಲಿತಾಂಶಕ್ಕೆ ಹೊಂದುವ ಸಂಗ್ರಹಿತ ಸಲಹೆ ಮೊದಲು ಬರುತ್ತದೆ; ಇಲ್ಲದಿದ್ದರೆ RAG ಮತ್ತು Gemini ವಿವರಣೆ ನೀಡುತ್ತವೆ.",
+      askPathTitle: "AgroVision ಅನ್ನು ಕೇಳಿ",
+      askPathBody: "ಟೈಪ್ ಮಾಡಿದ ಅಥವಾ ಮಾತನಾಡಿದ ಪ್ರಶ್ನೆಯನ್ನು Flask ಸ್ವೀಕರಿಸಿ, ChromaDB ಯಲ್ಲಿನ ಸ್ಥಳೀಯ ICAR/FAO ಮಾಹಿತಿಯನ್ನು ಪಡೆದು, ಮೂಲಗಳ ಹೆಸರಿನೊಂದಿಗೆ ಇಂಗ್ಲಿಷ್ ಮತ್ತು ಕನ್ನಡ ಉತ್ತರವನ್ನು Gemini ಮೂಲಕ ಸಿದ್ಧಪಡಿಸುತ್ತದೆ.",
+      voiceTitle: "ಕನ್ನಡ ಧ್ವನಿ",
+      voiceBody: "ಧ್ವನಿ ರೋಗ ವರ್ಗೀಕರಣದ ಭಾಗವಲ್ಲ; ಇದು ಐಚ್ಛಿಕ ಫಲಿತಾಂಶ. gTTS ಕನ್ನಡ ಪಠ್ಯವನ್ನು ಧ್ವನಿಯಾಗಿ ಮಾಡುತ್ತದೆ; ಪಠ್ಯ-ಧ್ವನಿ API ಮೊದಲು Gemini ಮೂಲಕ ಇಂಗ್ಲಿಷ್ ಅನ್ನು ಅನುವಾದಿಸಬಹುದು.",
+      dataTitle: "ಡೇಟಾ ಮತ್ತು ಸಂಗ್ರಹಣೆ",
+      dataBody: "ChromaDB ಸ್ಥಳೀಯ ಹುಡುಕಾಟ ಸೂಚಿಯನ್ನು ಸಂಗ್ರಹಿಸುತ್ತದೆ. ಖಾತೆ ಮತ್ತು ಲಾಗಿನ್ ಸೆಷನ್‌ಗಳಿಗೆ SQLite ಬಳಸಲಾಗುತ್ತದೆ. ರೋಗ ಪತ್ತೆ ಇತಿಹಾಸವನ್ನು ಪ್ರಸ್ತುತ Firebase Firestore ಅಥವಾ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ ಉಳಿಸುವುದಿಲ್ಲ.",
+      correctionsTitle: "ಈ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ಬಳಸಿರುವ ಘಟಕಗಳು",
+      corrections: [
+        "ಫೋಟೋ ರೋಗ ಪತ್ತೆ ಮತ್ತು ಕೃಷಿ ಪ್ರಶ್ನೆಗಳಿಗೆ React, TypeScript ಮತ್ತು Vite ವೆಬ್ ಇಂಟರ್ಫೇಸ್ ಒದಗಿಸುತ್ತವೆ.",
+        "ಚಿತ್ರ ರೋಗ ಪತ್ತೆ, ಪ್ರಶ್ನೆ-ಉತ್ತರ ಮತ್ತು ಧ್ವನಿ ವಿನಂತಿಗಳನ್ನು Flask API ನಿರ್ವಹಿಸುತ್ತದೆ.",
+        "ಬೆಳೆ ವರ್ಗೀಕರಣ ಮಾದರಿ ನಾಲ್ಕು ಬೆಳೆ-ನಿರ್ದಿಷ್ಟ EfficientNet-B0 ರೋಗ ಮಾದರಿಗಳಲ್ಲಿ ಒಂದನ್ನು ಆಯ್ಕೆಮಾಡುತ್ತದೆ; ಒಟ್ಟು 23 ವರ್ಗಗಳಿವೆ.",
+        "ChromaDB ಸ್ಥಳೀಯ ಕೃಷಿ ಮಾಹಿತಿಯನ್ನು ಹುಡುಕುತ್ತದೆ ಮತ್ತು Gemini ಆಧಾರಿತ ಉತ್ತರಗಳನ್ನು ರಚಿಸುತ್ತದೆ.",
+        "ಐಚ್ಛಿಕ ಕನ್ನಡ ಧ್ವನಿಗೆ gTTS ಬಳಸಲಾಗುತ್ತದೆ; ಖಾತೆ ಮತ್ತು ಲಾಗಿನ್ ಸೆಷನ್‌ಗಳನ್ನು SQLite ಸಂಗ್ರಹಿಸುತ್ತದೆ.",
+      ],
+      ctaIntro: "ಫೋಟೋದಿಂದ ರೋಗ ಪತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಸಿದ್ಧರಿದ್ದೀರಾ?",
+      tryTool: "ಫೋಟೋ ರೋಗ ಪತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     },
     footer: {
       description: "ಕರ್ನಾಟಕದ ರೈತರಿಗಾಗಿ ಬೆಳೆ ರೋಗ ಪತ್ತೆ ಮತ್ತು ಕೃಷಿ ಸಲಹೆ: ಚಿತ್ರ ವಿಶ್ಲೇಷಣೆ, ಮೂಲಾಧಾರಿತ ಉತ್ತರಗಳು ಮತ್ತು ಕನ್ನಡ ಧ್ವನಿ.",
@@ -535,7 +652,7 @@ const copy: Record<Language, Copy> = {
     ask: {
       eyebrow: "ಪ್ರಶ್ನೆ ಕೇಳಿ · Gemini ಮೂಲಕ",
       title: "AgroVision AI ಅನ್ನು ಕೇಳಿ",
-      description: "ರೈತರು ಕೇಳುವ ರೀತಿಯಲ್ಲಿ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ. AgroVision ಕೃಷಿ ತಜ್ಞರಂತೆ ಉತ್ತರಿಸಿ, ಅದನ್ನು ಕನ್ನಡದಲ್ಲಿ ಓದುತ್ತದೆ.",
+      description: "ರೈತರು ಕೇಳುವ ರೀತಿಯಲ್ಲಿ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ. AgroVision ಕೃಷಿ ತಜ್ಞರಂತೆ ಉತ್ತರಿಸುತ್ತದೆ. ಉತ್ತರವನ್ನು ಕೇಳಲು ಕನ್ನಡ ಧ್ವನಿಯನ್ನು ರಚಿಸಬಹುದು.",
       audioDisabled: "ಧ್ವನಿ ಕೇಳಲು ಮೊದಲು ಪ್ರಶ್ನೆ ಕೇಳಿ.",
       yourQuestion: "ನಿಮ್ಮ ಪ್ರಶ್ನೆ",
       placeholder: "ಉದಾ: ನನ್ನ ಟೊಮೇಟೊ ಎಲೆಗಳಲ್ಲಿ ಕಂದು ಕಲೆಗಳಿವೆ, ಏನು ಮಾಡಬೇಕು?",
@@ -547,6 +664,7 @@ const copy: Record<Language, Copy> = {
       ],
       button: "AgroVision ಅನ್ನು ಕೇಳಿ",
       thinking: "ಯೋಚಿಸಲಾಗುತ್ತಿದೆ…",
+      generateAudio: "ಕನ್ನಡ ಧ್ವನಿ ರಚಿಸಿ",
       synthesizing: "ಕನ್ನಡ ಧ್ವನಿ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…",
       voiceSynthesizing: "ಧ್ವನಿ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…",
       groundedIn: "ಮೂಲ ಮಾಹಿತಿ:",
@@ -590,13 +708,13 @@ const copy: Record<Language, Copy> = {
     auth: {
       asideTitle: "ರೈತರ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡುವ ಕೃಷಿ ಸಲಹೆ.",
       asidePoints: [
-        "ನಿಮ್ಮ ರೋಗ ಪತ್ತೆ ಇತಿಹಾಸ ಮತ್ತು ಧ್ವನಿ ವರದಿಗಳನ್ನು ಉಳಿಸಿ",
+        "ಫೋಟೋದಿಂದ ಬೆಳೆ ರೋಗ ಪತ್ತೆ ಮತ್ತು ಕೃಷಿ ಸಲಹೆ",
         "ICAR ಮತ್ತು FAO ಮಾಹಿತಿಯ ಆಧಾರದ ಉತ್ತರಗಳು",
         "ಪ್ರತಿ ಉತ್ತರವನ್ನು ಕನ್ನಡದಲ್ಲಿ ಕೇಳಬಹುದು",
       ],
       welcomeBack: "ಮತ್ತೆ ಸ್ವಾಗತ",
       signInTitle: "ಪ್ರವೇಶಿಸಿ",
-      signInDescription: "ರೋಗ ಪತ್ತೆ ಇತಿಹಾಸ ಮತ್ತು ಧ್ವನಿ ವರದಿಗಳನ್ನು ಉಳಿಸಲು ಪ್ರವೇಶಿಸಿ.",
+      signInDescription: "ನಿಮ್ಮ AgroVision AI ಖಾತೆಗೆ ಪ್ರವೇಶಿಸಿ. ಖಾತೆಯಿಲ್ಲದೆಯೂ ಫೋಟೋ ರೋಗ ಪತ್ತೆ ಬಳಸಬಹುದು.",
       contactLabel: "ಇಮೇಲ್ ಅಥವಾ ಫೋನ್ ಸಂಖ್ಯೆ",
       emailOrPhonePlaceholder: "you@example.com ಅಥವಾ +91 98765 43210",
       password: "ಪಾಸ್‌ವರ್ಡ್",
@@ -607,7 +725,7 @@ const copy: Record<Language, Copy> = {
       signInError: "ಪ್ರವೇಶಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
       getStarted: "ಪ್ರಾರಂಭಿಸಿ",
       signUpTitle: "ಖಾತೆ ತೆರೆಯಿರಿ",
-      signUpDescription: "ಬೆಳೆಯ ರೋಗ ಪತ್ತೆ ಇತಿಹಾಸ ಉಳಿಸಿ, ಹಿಂದಿನ ಕನ್ನಡ ಧ್ವನಿ ವರದಿಗಳನ್ನು ಮತ್ತೆ ಕೇಳಿ.",
+      signUpDescription: "AgroVision AI ಖಾತೆ ತೆರೆಯಿರಿ. ಪ್ರವೇಶಿಸದೆ ಕೂಡ ಫೋಟೋ ರೋಗ ಪತ್ತೆ ಪ್ರಯತ್ನಿಸಬಹುದು.",
       name: "ಹೆಸರು",
       namePlaceholder: "ನಿಮ್ಮ ಹೆಸರು",
       contactType: "ಸಂಪರ್ಕದ ಪ್ರಕಾರ",
@@ -635,6 +753,7 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = localStorage.getItem("agrovision-language");
     return saved === "kn" ? "kn" : "en";
@@ -642,8 +761,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language === "kn" ? "kn" : "en";
-    document.title = copy[language].documentTitle;
-  }, [language]);
+    document.title =
+      pathname === "/architecture"
+        ? `${copy[language].architecture.pageTitle} — AgroVision AI`
+        : copy[language].documentTitle;
+  }, [language, pathname]);
 
   function setLanguage(next: Language) {
     setLanguageState(next);

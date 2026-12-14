@@ -171,16 +171,37 @@ def predict_gemini_vision(
         return None
 
 
-def explain_classifier_result(prediction: dict) -> dict:
-    """Turn a crop-model prediction into farmer-facing natural language."""
+def explain_classifier_result(prediction: dict, advice: dict = None) -> dict:
+    """Explain a prediction using disease guidance retrieved for that result."""
     if not GEMINI_API_KEY:
         return prediction
 
+    advice_context = {
+        field: advice.get(field)
+        for field in (
+            "symptoms",
+            "treatment_steps",
+            "products",
+            "prevention",
+            "safety",
+        )
+        if advice and advice.get(field)
+    }
+    advice_source = (
+        "ChromaDB-retrieved curated guidance"
+        if advice and advice.get("knowledge_sources")
+        else "generic fallback guidance"
+    )
     prompt = f"""You are a Kenyan agricultural advisor.
 The crop-specific AgroVision classifier produced this result:
 {json.dumps(prediction, ensure_ascii=True)}
 
+Advice source: {advice_source}
+Use only this advice when describing treatment or prevention:
+{json.dumps(advice_context, ensure_ascii=True)}
+
 Use the classifier result as the diagnosis. Do not invent a different disease.
+Do not add products, chemical names, dosage, or precautions that are not in the supplied advice.
 Return only valid JSON with this exact structure:
 {{
   "display": "short natural diagnosis name",
@@ -215,7 +236,7 @@ Keep the diagnosis faithful to the classifier and use simple English."""
         allowed = {"display", "severity", "cause_type", "brief_explanation", "advice_summary"}
         return {**prediction, **{key: explanation[key] for key in explanation if key in allowed}}
     except (KeyError, ValueError, requests.RequestException) as exc:
-        logger.warning("Gemini explanation failed: %s", exc)
+        logger.warning("Gemini diagnosis/advice explanation failed: %s", exc)
         return prediction
 
 

@@ -15,3 +15,4 @@ duckduckgo-search>=6.0
 python-dotenv
 tensorflow==2.16.1
 keras>=3.15.1
+chromadb>=0.5.0,<2.0

@@ -1,0 +1,317 @@
+.architecture__hero {
+  padding: 4.5rem 0 4rem;
+  background:
+    radial-gradient(50% 70% at 10% 0%, var(--hero-glow-1), transparent 75%),
+    radial-gradient(45% 60% at 95% 10%, var(--hero-glow-2), transparent 72%);
+}
+
+.architecture__title {
+  max-width: 16ch;
+  margin-top: 0.8rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.architecture__intro {
+  max-width: 68ch;
+  margin-top: 1rem;
+  color: var(--text-2);
+  font-size: 1.08rem;
+}
+
+.architecture__systems-heading {
+  margin-top: 2.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: -0.015em;
+}
+
+.architecture__systems {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.architecture__system {
+  min-width: 0;
+  padding: 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.architecture__system-number {
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.7rem;
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.architecture__system h2 {
+  margin-top: 1rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.architecture__system p,
+.architecture__step-card p,
+.architecture__knowledge-card p,
+.architecture__data p {
+  margin-top: 0.45rem;
+  color: var(--text-2);
+  font-size: 0.93rem;
+  line-height: 1.65;
+}
+
+.architecture__flow {
+  background: var(--bg-sunken);
+  border-block: 1px solid var(--border);
+}
+
+.architecture__section-heading {
+  max-width: 58rem;
+}
+
+.architecture__steps {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  max-width: 58rem;
+  margin: 2.5rem auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture__steps::before {
+  position: absolute;
+  top: 1.5rem;
+  bottom: 1.5rem;
+  left: 1.25rem;
+  width: 2px;
+  background: linear-gradient(var(--brand-500), var(--accent-500));
+  content: "";
+}
+
+.architecture__step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.architecture__step-number {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 3px solid var(--bg-sunken);
+  border-radius: 50%;
+  background: var(--brand-700);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.architecture__step-card {
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.architecture__step-card h3 {
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.architecture__confidence {
+  display: flex;
+  gap: 1rem;
+  max-width: 58rem;
+  margin: 1.5rem auto 0;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.architecture__confidence-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 750;
+}
+
+.architecture__confidence h3 {
+  font-size: 1rem;
+}
+
+.architecture__confidence p {
+  margin-top: 0.3rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.architecture__knowledge {
+  padding-bottom: var(--space-7);
+}
+
+.architecture__knowledge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.architecture__knowledge-card {
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.architecture__knowledge-card--voice {
+  grid-column: 1 / -1;
+  background: var(--primary-soft);
+  box-shadow: none;
+}
+
+.architecture__card-label {
+  color: var(--primary-soft-text);
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.architecture__scope {
+  padding-top: var(--space-6);
+  background: var(--bg-sunken);
+  border-block: 1px solid var(--border);
+}
+
+.architecture__scope-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 2rem;
+}
+
+.architecture__data,
+.architecture__corrections {
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.architecture__data h2,
+.architecture__corrections h2 {
+  margin-top: 0.7rem;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+.architecture__corrections ul {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.architecture__cta {
+  padding: var(--space-7) 0;
+}
+
+.architecture__cta-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.6rem 2rem;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.architecture__cta-inner p {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .architecture__systems {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .architecture__scope-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .architecture__hero {
+    padding: 3rem 0;
+  }
+
+  .architecture__systems,
+  .architecture__knowledge-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .architecture__knowledge-card--voice {
+    grid-column: auto;
+  }
+
+  .architecture__step {
+    grid-template-columns: 2.2rem minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+
+  .architecture__steps::before {
+    left: 1.05rem;
+  }
+
+  .architecture__step-number {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+
+  .architecture__step-card,
+  .architecture__knowledge-card,
+  .architecture__data,
+  .architecture__corrections {
+    padding: 1.1rem;
+  }
+
+  .architecture__confidence {
+    padding: 1rem;
+  }
+
+  .architecture__cta-inner {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 1.3rem;
+  }
+}

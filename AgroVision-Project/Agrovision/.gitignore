@@ -17,3 +17,6 @@ backend/shamba.db
 # user-uploaded detection photos — runtime data, not source
 uploads/*
 !uploads/.gitkeep
+
+# Persistent ChromaDB vector index (rebuilt from model/disease_advice.json)
+backend/rag_data/chroma/

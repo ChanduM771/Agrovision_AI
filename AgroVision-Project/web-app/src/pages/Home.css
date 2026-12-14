@@ -272,3 +272,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (min-width: 1440px) {
+  .hero__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(560px, min(42vw, 900px));
+  }
+}

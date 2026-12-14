@@ -12,7 +12,9 @@ import json
 
 from config import GEMINI_API_KEY, GEMINI_MODEL
 from db.database import get_connection
+from ai.knowledge import search_knowledge
 from utils.auth_utils import get_active_user
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
 
@@ -209,10 +211,35 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(None)):
 
     # Build Gemini contents array
     # Inject image-system note into context when user wants images
+    knowledge_results = []
+    if not wants_img:
+        disease_match = re.search(r"Disease:([^,]+)", req.context)
+        crop_match = re.search(r"Crop:([^,]+)", req.context)
+        disease = disease_match.group(1).strip() if disease_match else None
+        crop = crop_match.group(1).strip() if crop_match else None
+        if disease or crop:
+            knowledge_results = await run_in_threadpool(
+                search_knowledge,
+                req.message,
+                crop,
+                disease,
+                4,
+            )
+
+    knowledge_context = ""
+    if knowledge_results:
+        knowledge_context = (
+            "\n\nRelevant curated disease knowledge found by semantic search "
+            "(use only when relevant to the user's question):\n"
+            + "\n\n".join(result["text"] for result in knowledge_results)
+        )
     language_name = {"kn": "Kannada"}.get(lang, "English")
     lang_instruction = f" CRITICAL INSTRUCTION: You MUST reply entirely in {language_name}. Ignore the language of the diagnosis context if it differs."
     context_text = (
-        (_IMG_SYSTEM_NOTE if wants_img else "") + req.context + lang_instruction
+        (_IMG_SYSTEM_NOTE if wants_img else "")
+        + req.context
+        + knowledge_context
+        + lang_instruction
     )
 
     contents = []
@@ -287,6 +314,14 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(None)):
                 "reply": reply,
                 "has_images": has_images,
                 "preview_urls": preview_urls,
+                "knowledge_sources": [
+                    {
+                        "disease": result["disease"],
+                        "section": result["section"],
+                        "distance": result["distance"],
+                    }
+                    for result in knowledge_results
+                ],
             }
     except Exception as e:
         return {"reply": _ERR_NETWORK.get(lang, _ERR_NETWORK["en"]), "error": str(e)}

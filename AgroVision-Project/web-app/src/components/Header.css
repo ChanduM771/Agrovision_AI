@@ -161,3 +161,11 @@
     display: none;
   }
 }
+@media (max-width: 320px) {
+  .header__row {
+    gap: 0.5rem;
+  }
+  .header__wordmark {
+    display: none;
+  }
+}

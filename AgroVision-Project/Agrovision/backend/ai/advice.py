@@ -1,10 +1,11 @@
 """
 AgroVision AI - Disease Advice Module
-Looks up disease_advice.json and returns treatment steps, products, etc.
+Retrieves disease advice from ChromaDB and returns structured guidance.
 """
 
 import json
 
+from ai.knowledge import retrieve_disease_advice
 from config import ADVICE_PATH
 
 # Cache for advice data
@@ -24,16 +25,9 @@ def _load_advice() -> dict:
     return _advice_cache
 
 
-def _normalize(name: str) -> str:
-    """Loose-match key: lowercase, strip underscores/parens/spaces."""
-    return (
-        name.lower().replace("_", "").replace("(", "").replace(")", "").replace(" ", "")
-    )
-
-
 def get_advice(disease_name: str, gemini_meta: dict = None) -> dict:
     """
-    Look up advice for a given disease.
+    Retrieve advice for a given disease from the ChromaDB knowledge index.
 
     Args:
         disease_name: The internal disease name (e.g., "Maize_Lethal_Necrosis")
@@ -41,42 +35,14 @@ def get_advice(disease_name: str, gemini_meta: dict = None) -> dict:
                      severity, cause_type, brief_explanation for unknown diseases.
 
     Returns:
-        Dict with symptoms, treatment_steps, products, severity, prevention
+        Dict with retrieved symptoms, treatments, products, prevention, and safety.
     """
-    advice_data = _load_advice()
-    advice = advice_data.get(disease_name)
-
-    # Exact key missed — try a normalized match before giving up on the curated entry.
-    if not advice:
-        target = _normalize(disease_name)
-        for key, val in advice_data.items():
-            if _normalize(key) == target:
-                advice = val
-                break
-
+    meta = gemini_meta or {}
+    advice = retrieve_disease_advice(disease_name, crop=meta.get("crop"))
     if advice:
-        return {
-            "symptoms": advice.get("symptoms", ["Symptoms data not available"]),
-            "treatment_steps": advice.get(
-                "treatment_steps",
-                [{"step": 1, "text": "Consult local agricultural officer"}],
-            ),
-            "products": advice.get(
-                "products",
-                [
-                    {
-                        "name": "Consult agrovet",
-                        "type": "N/A",
-                        "availability": "Local agrovet",
-                    }
-                ],
-            ),
-            "severity": advice.get("severity", "Medium"),
-            "prevention": advice.get("prevention", ["Practice good field hygiene"]),
-        }
+        return advice
 
     # Disease not in database — build generic advice from Gemini metadata
-    meta = gemini_meta or {}
     cause_type = meta.get("cause_type", "unknown")
     display = meta.get("display", disease_name.replace("_", " "))
     explanation = meta.get("brief_explanation", "")
@@ -225,6 +191,8 @@ def get_advice(disease_name: str, gemini_meta: dict = None) -> dict:
         "products": defaults["products"],
         "severity": severity,
         "prevention": defaults["prevention"],
+        "safety": [],
+        "knowledge_sources": [],
     }
 
 

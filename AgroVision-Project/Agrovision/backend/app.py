@@ -24,6 +24,7 @@ from routes.detect import router as detect_router
 from routes.admin import router as admin_router
 from routes.history import router as history_router
 from routes.chat import router as chat_router
+from routes.knowledge import router as knowledge_router
 
 
 # Lifespan handler for startup/shutdown
@@ -68,6 +69,7 @@ app.include_router(detect_router)
 app.include_router(admin_router)
 app.include_router(history_router)
 app.include_router(chat_router)
+app.include_router(knowledge_router)
 
 # Mount frontend static files
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"

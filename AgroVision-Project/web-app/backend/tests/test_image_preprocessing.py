@@ -1,6 +1,9 @@
+import io
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -8,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
+import agrovision_service  # noqa: E402
 from agrovision_service import IMAGE_SIZE, _prepare_image  # noqa: E402
 
 
@@ -62,6 +66,69 @@ class ImagePreprocessingTests(unittest.TestCase):
         _, warnings = _prepare_image(blurred)
 
         self.assertIn("possible_blur", warnings)
+
+
+class PredictionAbstentionTests(unittest.TestCase):
+    def _predict(self, crop_scores, disease_scores):
+        image_buffer = io.BytesIO()
+        Image.new("RGB", IMAGE_SIZE, (100, 120, 80)).save(
+            image_buffer, format="PNG"
+        )
+
+        class FakeModel:
+            def __init__(self, output):
+                self.output = np.asarray(output, dtype=np.float32)
+
+            def __call__(self, _batch, **_kwargs):
+                return self.output
+
+        feature_models = {
+            crop: FakeModel([[0.1, 0.2]])
+            for crop in agrovision_service.CROP_CLASS_ORDER
+        }
+        disease_models = {
+            crop: FakeModel([disease_scores])
+            for crop in agrovision_service.CROP_CLASS_ORDER
+        }
+        class_names = {
+            crop: {0: f"{crop}_disease", 1: f"{crop}_other"}
+            for crop in agrovision_service.CROP_CLASS_ORDER
+        }
+        crop_model = FakeModel([crop_scores])
+        keras = SimpleNamespace(
+            ops=SimpleNamespace(convert_to_numpy=lambda output: output)
+        )
+
+        with mock.patch.object(
+            agrovision_service,
+            "_load_models",
+            return_value=(
+                disease_models,
+                feature_models,
+                class_names,
+                crop_model,
+                keras,
+            ),
+        ):
+            return agrovision_service.predict(image_buffer.getvalue())
+
+    def test_abstains_when_crop_confidence_is_below_threshold(self):
+        result = self._predict([0.49, 0.3, 0.15, 0.06], [0.9, 0.1])
+
+        self.assertEqual(result["status"], "low_confidence_recapture_needed")
+        self.assertEqual(result["confidence"], 0.49)
+
+    def test_abstains_when_disease_confidence_is_below_threshold(self):
+        result = self._predict([0.7, 0.1, 0.1, 0.1], [0.49, 0.3, 0.21])
+
+        self.assertEqual(result["status"], "low_confidence_recapture_needed")
+        self.assertEqual(result["confidence"], 0.49)
+
+    def test_confidence_at_threshold_is_accepted(self):
+        result = self._predict([0.5, 0.2, 0.2, 0.1], [0.5, 0.3, 0.2])
+
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["confidence"], 0.5)
 
 
 if __name__ == "__main__":

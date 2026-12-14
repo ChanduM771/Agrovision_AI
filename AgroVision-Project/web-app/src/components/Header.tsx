@@ -44,7 +44,7 @@ export default function Header() {
 
         <nav className="header__nav" aria-label={text.navigation.ariaLabel}>
           <a href="/#product">{text.navigation.product}</a>
-          <a href="/#how">{text.navigation.howItWorks}</a>
+          <Link to="/architecture">{text.navigation.howItWorks}</Link>
           <a href="/#coverage">{text.navigation.coverage}</a>
           <a href="/#about">{text.navigation.about}</a>
         </nav>
@@ -88,7 +88,7 @@ export default function Header() {
       <div id="mobile-nav" className={`header__drawer ${open ? "header__drawer--open" : ""}`}>
         <nav className="container header__drawer-nav" aria-label={text.navigation.mobileAriaLabel}>
           <a href="/#product" onClick={close}>{text.navigation.product}</a>
-          <a href="/#how" onClick={close}>{text.navigation.howItWorks}</a>
+          <Link to="/architecture" onClick={close}>{text.navigation.howItWorks}</Link>
           <a href="/#coverage" onClick={close}>{text.navigation.coverage}</a>
           <a href="/#about" onClick={close}>{text.navigation.about}</a>
           {user ? (

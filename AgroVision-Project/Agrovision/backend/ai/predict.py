@@ -1,10 +1,9 @@
-"""Crop-routed AgroVision prediction with Gemini explanation."""
+"""Crop-routed AgroVision image prediction."""
 
 import logging
 
 from .agrovision import get_agrovision_registry
 from .gemini_vision import (
-    explain_classifier_result,
     predict_gemini_vision,
     verify_selected_crop,
 )
@@ -15,7 +14,7 @@ logger = logging.getLogger(__name__)
 def predict_disease(
     image_bytes: bytes, crop_type: str = None, mime_type: str = "image/jpeg"
 ) -> dict:
-    """Run the selected crop's AgroVision model and explain its result."""
+    """Run the selected crop's AgroVision model and return its prediction."""
     registry = get_agrovision_registry()
     normalized_crop = (crop_type or "").strip().lower()
     if normalized_crop not in registry.specs:
@@ -39,13 +38,12 @@ def predict_disease(
     try:
         result = registry.predict(image_bytes, crop_type)
         if result:
-            explained = explain_classifier_result(result)
             logger.info(
                 "[AI] AgroVision result: %s (%s%%)",
-                explained["display"],
-                explained["confidence"],
+                result["display"],
+                result["confidence"],
             )
-            return explained
+            return result
     except Exception as exc:
         logger.warning("[AI] AgroVision prediction error: %s", exc)
 

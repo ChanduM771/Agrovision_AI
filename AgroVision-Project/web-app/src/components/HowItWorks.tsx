@@ -1,5 +1,6 @@
 import "./HowItWorks.css";
 import { useLanguage } from "../lib/LanguageContext";
+import { Link } from "react-router-dom";
 
 export default function HowItWorks() {
   const { text } = useLanguage();
@@ -22,6 +23,11 @@ export default function HowItWorks() {
             </li>
           ))}
         </ol>
+        <div className="how__details">
+          <Link to="/architecture" className="btn btn--secondary">
+            {text.home.seeHowItWorks}
+          </Link>
+        </div>
       </div>
     </section>
   );

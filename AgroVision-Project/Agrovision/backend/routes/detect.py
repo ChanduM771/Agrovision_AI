@@ -8,11 +8,13 @@ import json
 import uuid
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends, Header
 from typing import Optional
+from starlette.concurrency import run_in_threadpool
 
 from config import UPLOAD_DIR
 from db.database import get_connection
 from ai.predict import predict_disease
 from ai.advice import get_advice
+from ai.gemini_vision import explain_classifier_result
 from utils.image_utils import validate_image, read_image_file
 
 router = APIRouter(prefix="/api", tags=["Detection"])
@@ -38,7 +40,7 @@ async def detect_disease(
     - Accepts multipart form with image file and crop_type
     - Validates image (size, format)
     - Runs AI prediction (simulated)
-    - Looks up treatment advice
+    - Retrieves advice from ChromaDB and asks Gemini to explain it
     - Saves detection to database
     - Returns comprehensive result
     """
@@ -61,17 +63,20 @@ async def detect_disease(
         raise HTTPException(status_code=503, detail=prediction["message"])
 
     # Get advice for the predicted disease
-    gemini_meta = (
-        {
-            "severity": prediction.get("severity"),
-            "cause_type": prediction.get("cause_type"),
-            "display": prediction.get("display"),
-            "brief_explanation": prediction.get("brief_explanation"),
-        }
-        if prediction.get("source") == "gemini_vision"
-        else None
-    )
+    gemini_meta = {
+        "crop": prediction.get("crop"),
+        "severity": prediction.get("severity"),
+        "cause_type": prediction.get("cause_type"),
+        "display": prediction.get("display"),
+        "brief_explanation": prediction.get("brief_explanation"),
+    }
     advice = get_advice(prediction["class_name"], gemini_meta=gemini_meta)
+    explanation = await run_in_threadpool(
+        explain_classifier_result,
+        prediction,
+        advice,
+    )
+    prediction.update(explanation)
 
     # Get optional user
     user_id = get_optional_user(authorization)
@@ -132,4 +137,6 @@ async def detect_disease(
         "treatment_steps": advice["treatment_steps"],
         "products": advice["products"],
         "prevention": advice["prevention"],
+        "safety": advice.get("safety", []),
+        "knowledge_sources": advice.get("knowledge_sources", []),
     }

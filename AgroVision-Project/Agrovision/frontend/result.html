@@ -1540,6 +1540,7 @@
                 scanCrop: 'Scan a Crop', footer: 'Empowering Kenyan farmers with AI', chatSub: 'Ask about your crop result',
                 confidence: 'Confidence Level', severity: 'Severity', symptoms: '🩺 Symptoms',
                 treatment: '💊 Treatment Steps', products: '🏪 Recommended Products', prevention: '🛡️ Prevention Tips',
+                safety: '⚠️ Safety Precautions',
                 savePDF: '📄 Save PDF', expertBtn: '📞 Ask Expert', newScan: '🔄 Scan another crop',
                 affectedCrop: 'Affected crop', translating: 'Translating to Swahili...',
                 chatWelcome: "Hi! I've analysed your scan. Ask me anything about the diagnosis, treatment or prevention.",
@@ -1555,6 +1556,7 @@
                 scanCrop: 'ಬೆಳೆಯನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ', footer: 'AI ಮೂಲಕ ರೈತರಿಗೆ ನೆರವು', chatSub: 'ನಿಮ್ಮ ಬೆಳೆಯ ಫಲಿತಾಂಶದ ಬಗ್ಗೆ ಕೇಳಿ',
                 confidence: 'ವಿಶ್ವಾಸದ ಮಟ್ಟ', severity: 'ತೀವ್ರತೆ', symptoms: '🩺 ಲಕ್ಷಣಗಳು',
                 treatment: '💊 ಚಿಕಿತ್ಸೆಯ ಹಂತಗಳು', products: '🏪 ಶಿಫಾರಸು ಮಾಡಿದ ಉತ್ಪನ್ನಗಳು', prevention: '🛡️ ತಡೆಗಟ್ಟುವ ಸಲಹೆಗಳು',
+                safety: '⚠️ ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
                 savePDF: '📄 PDF ಉಳಿಸಿ', expertBtn: '📞 ತಜ್ಞರನ್ನು ಕೇಳಿ', newScan: '🔄 ಮತ್ತೊಂದು ಬೆಳೆಯನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
                 affectedCrop: 'ಪೀಡಿತ ಬೆಳೆ', translating: 'ಕನ್ನಡಕ್ಕೆ ಅನುವಾದಿಸಲಾಗುತ್ತಿದೆ...',
                 chatWelcome: 'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಸ್ಕ್ಯಾನ್ ಅನ್ನು ವಿಶ್ಲೇಷಿಸಲಾಗಿದೆ. ರೋಗನಿರ್ಣಯ, ಚಿಕಿತ್ಸೆ ಅಥವಾ ತಡೆಗಟ್ಟುವಿಕೆಯ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳಿ.',
@@ -1624,7 +1626,8 @@
                 treatment_steps: (data.treatment_steps || []).map(s => s.text),
                 products_types: (data.products || []).map(p => p.type),
                 products_availability: (data.products || []).map(p => p.availability || ''),
-                prevention: data.prevention || []
+                prevention: data.prevention || [],
+                safety: data.safety || []
             };
             const prompt = `Translate this crop disease diagnosis to natural, simple Kannada for farmers.\nReturn ONLY compact valid JSON — no markdown, no explanation.\nKeep product names (e.g. "Mancozeb 80WP"), scientific names in English.\nPreserve all JSON keys exactly. Only translate string values.\n\nInput:\n${JSON.stringify(inputObj)}`;
             try {
@@ -1644,6 +1647,7 @@
                 if (parsed.products_types && kn.products) kn.products = kn.products.map((p, i) => ({ ...p, type: parsed.products_types[i] || p.type }));
                 if (parsed.products_availability && kn.products) kn.products = kn.products.map((p, i) => ({ ...p, availability: parsed.products_availability[i] ?? p.availability }));
                 if (parsed.prevention) kn.prevention = parsed.prevention;
+                if (parsed.safety) kn.safety = parsed.safety;
                 return kn;
             } catch { return data; }
         }
@@ -1664,6 +1668,7 @@
             const treatmentHTML = (data.treatment_steps || []).map(step => `<div class="treatment-step"><div class="step-number">${step.step || step.step_number || '•'}</div><div class="step-text">${step.text}</div></div>`).join('');
             const productsHTML = (data.products || []).map(p => `<div class="product-item"><div><div class="product-name">${p.name}</div><div class="product-type">${p.type}</div></div><div class="product-availability">${p.availability || ''}</div></div>`).join('');
             const preventionHTML = (data.prevention || []).map(p => `<div class="prevention-item">${p}</div>`).join('');
+            const safetyHTML = (data.safety || []).map(item => `<div class="prevention-item">${item}</div>`).join('');
 
             const old = document.getElementById('resultCard'); if (old) old.remove();
             const card = document.createElement('div');
@@ -1687,6 +1692,7 @@
                     <div class="section"><div class="section-title">${t('treatment')}</div><div class="treatment-steps">${treatmentHTML || '<div class="treatment-step"><div class="step-number">!</div><div class="step-text">Consult your local agricultural officer.</div></div>'}</div></div>
                     <div class="section"><div class="section-title">${t('products')}</div><div class="products-list">${productsHTML || '<div class="product-item"><div><div class="product-name">Consult local agrovet</div><div class="product-type">N/A</div></div></div>'}</div></div>
                     <div class="section"><div class="section-title">${t('prevention')}</div><div class="prevention-list">${preventionHTML || '<div class="prevention-item">Practice good field hygiene</div>'}</div></div>
+                    ${safetyHTML ? `<div class="section"><div class="section-title">${t('safety')}</div><div class="prevention-list">${safetyHTML}</div></div>` : ''}
                     <div class="action-buttons" style="flex-wrap: wrap;">
                         <button class="action-btn primary" style="flex-basis: 100%; background: linear-gradient(135deg, var(--primary-dark), var(--primary));" onclick="toggleChat()">${t('chatBtn')}</button>
                         <button class="action-btn secondary" onclick="savePDF()">${t('savePDF')}</button>

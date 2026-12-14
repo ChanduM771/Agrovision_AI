@@ -21,6 +21,10 @@ JWT_EXPIRY_HOURS = 24
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "model")
 LABELS_PATH = os.path.join(MODEL_PATH, "labels.json")
 ADVICE_PATH = os.path.join(MODEL_PATH, "disease_advice.json")
+CHROMA_DB_PATH = os.getenv(
+    "CHROMA_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "rag_data", "chroma"),
+)
 AGROVISION_ROOT = os.path.join(
 	os.path.dirname(os.path.dirname(__file__)),
 	"AgroVision_Models",

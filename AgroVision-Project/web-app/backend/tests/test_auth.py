@@ -265,6 +265,25 @@ class AudioRoutes(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+class RagIndexCache(unittest.TestCase):
+    def test_collection_reingests_only_when_source_signature_changes(self):
+        collection = object()
+        signatures = iter([("source-v1",), ("source-v1",), ("source-v2",)])
+        with (
+            mock.patch.object(backend, "_collection", collection),
+            mock.patch.object(backend, "_ingested_source_signature", None),
+            mock.patch.object(
+                backend, "_source_file_signature", side_effect=lambda: next(signatures)
+            ),
+            mock.patch.object(backend, "ingest_documents") as ingest,
+        ):
+            self.assertIs(backend.get_collection(), collection)
+            self.assertIs(backend.get_collection(), collection)
+            self.assertIs(backend.get_collection(), collection)
+
+        self.assertEqual(ingest.call_count, 2)
+
+
 class Migration(unittest.TestCase):
     def test_old_users_are_kept_and_pending_signups_removed(self):
         path = Path(TMP) / "old.db"

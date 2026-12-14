@@ -264,6 +264,7 @@ _disease_advice = None
 
 _chroma_client = None
 _collection = None
+_ingested_source_signature = None
 
 
 def chunk_markdown(text: str) -> list[str]:
@@ -344,12 +345,33 @@ def _advice_document(disease_key: str, advice: dict) -> tuple[str, str]:
     return "\n".join(sections), crop
 
 
+def _source_file_signature() -> tuple[tuple[str, int, int, int], ...]:
+    paths = set(DATA_DIR.glob("*.md")) if DATA_DIR.exists() else set()
+    paths.add(DISEASE_ADVICE_PATH)
+    signature = []
+    for path in sorted(paths):
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            signature.append((str(path), 0, 0, 0))
+        else:
+            signature.append(
+                (str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+            )
+    return tuple(signature)
+
+
 def get_collection():
-    global _chroma_client, _collection
+    global _chroma_client, _collection, _ingested_source_signature
     if _collection is None:
         _chroma_client = chromadb.PersistentClient(path=str(CHROMA_DIR))
         _collection = _chroma_client.get_or_create_collection(COLLECTION_NAME)
-    ingest_documents(_collection)
+        _ingested_source_signature = None
+
+    source_signature = _source_file_signature()
+    if source_signature != _ingested_source_signature:
+        ingest_documents(_collection)
+        _ingested_source_signature = source_signature
     return _collection
 
 

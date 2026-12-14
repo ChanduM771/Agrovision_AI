@@ -5,7 +5,7 @@ import { useLanguage } from "../lib/LanguageContext";
 import { useVoiceAgent } from "../lib/VoiceAgentContext";
 import AudioPlayer from "./AudioPlayer";
 
-type Status = "idle" | "asking" | "speaking" | "ready" | "error";
+type Status = "idle" | "asking" | "ready" | "error";
 
 export default function AskCard() {
   const [question, setQuestion] = useState("");
@@ -14,7 +14,9 @@ export default function AskCard() {
   const [sources, setSources] = useState<string[]>([]);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [audioError, setAudioError] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -41,9 +43,14 @@ export default function AskCard() {
     if (!q) return;
 
     setStatus("asking");
+    setIsSynthesizing(false);
     setErrorMsg("");
+    setAudioError("");
     setIsPlaying(false);
     setProgress(0);
+    setEnglish("");
+    setKannada("");
+    setSources([]);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(null);
 
@@ -52,10 +59,6 @@ export default function AskCard() {
       setEnglish(answer.english);
       setKannada(answer.kannada);
       setSources(answer.sources ?? []);
-
-      setStatus("speaking");
-      const url = await speakKannadaText(answer.kannada);
-      setAudioUrl(url);
       setStatus("ready");
     } catch (err) {
       setStatus("error");
@@ -64,6 +67,25 @@ export default function AskCard() {
           ? err.message
           : text.ask.networkError,
       );
+    }
+  }
+
+  async function handleSpeak() {
+    if (!kannada || isSynthesizing) return;
+
+    setIsSynthesizing(true);
+    setAudioError("");
+    try {
+      const url = await speakKannadaText(kannada);
+      setAudioUrl(url);
+    } catch (err) {
+      setAudioError(
+        language === "en" && err instanceof Error
+          ? err.message
+          : text.ask.networkError,
+      );
+    } finally {
+      setIsSynthesizing(false);
     }
   }
 
@@ -81,7 +103,7 @@ export default function AskCard() {
     setQuestion(sample);
   }
 
-  const busy = status === "asking" || status === "speaking";
+  const busy = status === "asking" || isSynthesizing;
 
   return (
     <div className="tool__body">
@@ -93,7 +115,7 @@ export default function AskCard() {
         </p>
       </div>
 
-      {!audioUrl && (
+      {!english && (
         <AudioPlayer
           audioUrl={null}
           downloadName="agrovision-answer-kannada.mp3"
@@ -138,7 +160,7 @@ export default function AskCard() {
       >
         {status === "asking"
           ? text.ask.thinking
-          : status === "speaking"
+          : isSynthesizing
             ? text.ask.synthesizing
             : text.ask.button}
       </button>
@@ -149,7 +171,7 @@ export default function AskCard() {
         </p>
       )}
 
-      {(status === "speaking" || status === "ready") && english && (
+      {status === "ready" && english && (
         <div className="result">
           {language === "kn" ? (
             <p className="result__kn" lang="kn">{kannada || text.ask.synthesizing}</p>
@@ -186,7 +208,24 @@ export default function AskCard() {
             {kannada}
           </p>
 
-          {status === "speaking" && (
+          {!audioUrl && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void handleSpeak()}
+              disabled={isSynthesizing}
+            >
+              {isSynthesizing ? text.ask.synthesizing : text.ask.generateAudio}
+            </button>
+          )}
+
+          {audioError && (
+            <p className="alert alert--error tool__alert" role="alert">
+              {audioError}
+            </p>
+          )}
+
+          {isSynthesizing && (
             <p className="tool__hint" style={{ marginTop: 0 }}>
               {text.ask.voiceSynthesizing}
             </p>

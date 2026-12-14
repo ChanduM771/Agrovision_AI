@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import Header from "../components/Header";
 import ToolCard from "../components/ToolCard";
 import HowItWorks from "../components/HowItWorks";
@@ -58,9 +59,9 @@ export default function Home() {
                 <a href="#tool" className="btn btn--primary btn--lg">
                   {text.home.tryItNow}
                 </a>
-                <a href="#how" className="btn btn--secondary btn--lg">
+                <Link to="/architecture" className="btn btn--secondary btn--lg">
                   {text.home.seeHowItWorks}
-                </a>
+                </Link>
               </div>
               <ul className="hero__proof">
                 {text.home.proofPoints.map((point, index) => (
